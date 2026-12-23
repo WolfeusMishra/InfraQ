@@ -17,15 +17,15 @@ class IntakeTests(unittest.TestCase):
         first = assess(parse_requirements("project=new&hosts=100&storage_tb=2000"))
         second = assess(parse_requirements("project=new&hosts=0&storage_tb=0"))
         self.assertEqual(first["estimate"], second["estimate"])
-        self.assertIsNone(first["score"])
+        self.assertIsInstance(first["score"], int)
 
     def test_route_link(self):
         self.assertIn("Open new-build designer", render(parse_requirements("project=new")))
         self.assertNotIn("Open new-build designer", render(parse_requirements("project=upgrade")))
 
     def test_currency_and_connection(self):
-        self.assertEqual(money(100, "EUR"), "€92")
-        self.assertEqual(money(100, "GBP"), "£79")
-        self.assertEqual(money(100, "INR"), "₹8,400")
+        self.assertEqual(money(100, "EUR"), "€94")
+        self.assertEqual(money(100, "GBP"), "£78")
+        self.assertEqual(money(100, "INR"), "₹9,285")
         self.assertTrue(connection_issue({"type": "UPS"}, {"type": "Server"}, "25G SFP28"))
         self.assertFalse(connection_issue({"type": "SAN switch"}, {"type": "Storage array"}, "16G FC"))

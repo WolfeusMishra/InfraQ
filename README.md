@@ -2,7 +2,7 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.3 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.4 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ The current score covers compute, storage, network, host resilience and backup p
 
 - v0.2 (implemented): editable floor plans, rack elevations, equipment placement and device connections
 - v0.3: workload-based intake and score weights, new-build-only designer, illustrative hardware and GPU profiles, generic connection compatibility, currency estimates
-- v0.4: GPU sizing, workload benchmarking and capacity forecasting
+- v0.4: proposed-design scoring, RAID-aware storage sizing, network sizing, VM placement and generic licensing units
 - v0.5: cost optimization, licensing, security and recovery assessments
 - v0.6: PDF architecture reports and bill of materials
 
@@ -41,3 +41,7 @@ Developed by Wolfeus LakeHouse.
 
 ## v0.3 assumptions
 Workload profiles use vendor-neutral CPU, RAM, network and price targets. Existing infrastructure uses declared capacity and workload-specific weights. A new build is unscored until inventory is validated. The editor shows target counts alongside actual equipment counts. GPU memory estimates use planning multipliers (2.5 GB per billion parameters for inference, 16 GB for training) and 80% usable capacity, not benchmarked GPU performance. Currency allowances use fixed illustrative rates (1 USD = 0.92 EUR, 0.79 GBP, 84 INR); enter the budget in the selected currency. Generic interface rules reject obvious mismatches; port-level and vendor-specific compatibility remain future work. Existing v0.2 layouts remain locally in the original design file; new-build layouts use a separate file.
+
+## v0.4 assessment
+New-build scores use the proposed configuration against workload targets with a 10% affordability component. Select available drive capacities as comma-separated TB values; each option uses equal-sized drives within a group. RAID 0/1/5/6/10 are sized with up to 12 active drives per group (RAID 1 uses two, RAID 10 uses an even number), one dedicated hot spare per redundant group, and an 80% usable-capacity target. The recommended drive option minimizes illustrative raw-capacity and per-drive allowances; controller limits, performance and formatted capacity require validation. VM placement uses an integral per-host capacity and a spare host. Licensing supports generic per-core, per-host and per-VM quantities; actual vendor terms and fees are out of scope. Networking provides host link, switch and interface planning estimates, without measured latency.
+Currency reference snapshot: [ECB, 23 December 2026](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). EUR 1 = USD 1.0678, GBP 0.83670, INR 99.1450. Rates are a dated snapshot; equipment estimates remain illustrative.

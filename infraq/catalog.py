@@ -14,8 +14,11 @@ WORKLOADS = {
     "ai": "AI / machine learning", "hpc": "High-performance computing",
 }
 GPU_MEMORY = {"24": 24, "48": 48, "80": 80, "141": 141}
-CURRENCIES = {"USD": ("$", 1), "EUR": ("€", .92), "GBP": ("£", .79), "INR": ("₹", 84)}
-# Fixed illustrative conversion assumptions, editable through source and clearly disclosed.
+# ECB reference rates, 23 December 2026, quoted per EUR.
+FX_DATE = "2026-12-23"
+FX_SOURCE = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html"
+CURRENCIES = {"USD": ("$", 1), "EUR": ("€", 1/1.0678), "GBP": ("£", .83670/1.0678), "INR": ("₹", 99.1450/1.0678)}
+# Dated reference snapshot; local procurement prices remain illustrative.
 def money(usd, currency):
     symbol, rate = CURRENCIES[currency]
     return f"{symbol}{usd * rate:,.0f}"

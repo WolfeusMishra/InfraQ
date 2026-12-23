@@ -2,7 +2,7 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The initial v0.1 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.2 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ Python 3.9 or later. No third-party dependencies for this release.
 python3 app.py
 ```
 
-Open http://127.0.0.1:8080 in your browser. The example assessment is editable.
+Open http://127.0.0.1:8080 in your browser. The example assessment is editable. Open Designer to build a floor plan, arrange racks, install equipment at available rack units and connect devices. The design is saved locally to the ignored .infraq/design.json file.
 
 ## Engineering assumptions
 
@@ -22,7 +22,7 @@ The current score covers compute, storage, network, host resilience and backup p
 
 ## Roadmap
 
-- v0.2: interactive rack and floor layouts, hardware catalog and connectivity
+- v0.2 (implemented): editable floor plans, rack elevations, equipment placement and device connections
 - v0.3: VM placement, configurable assessment weights and industry profiles
 - v0.4: GPU sizing, workload benchmarking and capacity forecasting
 - v0.5: cost optimization, licensing, security and recovery assessments
@@ -33,5 +33,8 @@ The current score covers compute, storage, network, host resilience and backup p
 - `app.py`: Python web server and dashboard rendering
 - `infraq/engine.py`: independent sizing and scoring code
 - `style.css`: responsive dashboard styling
+- `infraq/designer.py`: persistent floor, rack, device and connection model
+- `infraq/designer_view.py`: Python-rendered visual designer
+- `designer.css`, `designer.js`: designer presentation and native drag-and-drop
 
 Developed by Wolfeus LakeHouse.

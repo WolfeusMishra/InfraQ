@@ -10,3 +10,4 @@ jobs:
           python-version: '3.12'
       - run: python -m compileall -q app.py infraq
       - run: python -c "from infraq.engine import Requirements, assess; assert 0 <= assess(Requirements())['score'] <= 100"
+      - run: python -m unittest discover -s tests -v

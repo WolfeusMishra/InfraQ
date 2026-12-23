@@ -1,0 +1,14 @@
+{
+  "name": "InfraQ \u00b7 Wolfeus LakeHouse",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "forwardPorts": [
+    8080
+  ],
+  "portsAttributes": {
+    "8080": {
+      "label": "InfraQ",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postStartCommand": "bash .devcontainer/start.sh"
+}

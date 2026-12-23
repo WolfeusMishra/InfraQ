@@ -1,0 +1,120 @@
+{
+  "floors": [
+    {
+      "id": "0aa3d471e706",
+      "name": "Floor 1"
+    },
+    {
+      "id": "a89657be816e",
+      "name": "Floor 2"
+    }
+  ],
+  "racks": [
+    {
+      "id": "b81de15d8137",
+      "floor": "0aa3d471e706",
+      "name": "Rack A01",
+      "x": 0,
+      "y": 0,
+      "units": 42
+    },
+    {
+      "id": "8a3690b9e73e",
+      "floor": "0aa3d471e706",
+      "name": "Rack A02",
+      "x": 1,
+      "y": 0,
+      "units": 42
+    },
+    {
+      "id": "ce4d28b0c5fa",
+      "name": "Rack 03",
+      "floor": "a89657be816e",
+      "x": 0,
+      "y": 0,
+      "units": 42
+    }
+  ],
+  "devices": [
+    {
+      "id": "b8b0035ac917",
+      "rack": "b81de15d8137",
+      "name": "Core switch 01",
+      "type": "Network switch",
+      "u": 42,
+      "units": 1
+    },
+    {
+      "id": "5703bbd05bbc",
+      "rack": "b81de15d8137",
+      "name": "Compute 01",
+      "type": "Server",
+      "u": 40,
+      "units": 2
+    },
+    {
+      "id": "fb3943abfa2a",
+      "rack": "b81de15d8137",
+      "name": "Compute 02",
+      "type": "Server",
+      "u": 38,
+      "units": 2
+    },
+    {
+      "id": "9fa7d73f0ee5",
+      "rack": "8a3690b9e73e",
+      "name": "Storage 01",
+      "type": "Storage array",
+      "u": 39,
+      "units": 4
+    },
+    {
+      "id": "7a9d31a05ea8",
+      "rack": "8a3690b9e73e",
+      "name": "Backup 01",
+      "type": "Backup appliance",
+      "u": 37,
+      "units": 2
+    },
+    {
+      "id": "4f64f02d691a",
+      "name": "Compute 03",
+      "type": "Server",
+      "rack": "ce4d28b0c5fa",
+      "u": 1,
+      "units": 2
+    }
+  ],
+  "links": [
+    {
+      "id": "9a0e89242696",
+      "source": "b8b0035ac917",
+      "target": "5703bbd05bbc",
+      "interface": "25G SFP28"
+    },
+    {
+      "id": "099de775bbb8",
+      "source": "b8b0035ac917",
+      "target": "fb3943abfa2a",
+      "interface": "25G SFP28"
+    },
+    {
+      "id": "5c85ec818dbe",
+      "source": "b8b0035ac917",
+      "target": "9fa7d73f0ee5",
+      "interface": "25G SFP28"
+    },
+    {
+      "id": "a9ae6a15f824",
+      "source": "b8b0035ac917",
+      "target": "7a9d31a05ea8",
+      "interface": "25G SFP28"
+    },
+    {
+      "id": "7ac483ee1207",
+      "source": "b8b0035ac917",
+      "target": "4f64f02d691a",
+      "interface": "25G SFP28"
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from math import ceil
 from infraq.catalog import PROFILES, CURRENCIES
-from infraq.storage import storage_plan
+from infraq.storage import architecture_plan
+from infraq.recovery import protection
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,26 @@ class Requirements:
     existing_gpus_per_node: int = 4
     existing_gpu_memory: int = 80
     currency: str = "USD"
-    drive_sizes: str = "1.92, 3.84, 7.68, 12, 18"
+    drive_sizes: str = ""
+    cold_drive_sizes: str = ""
+    capacity_mode: str = "auto"
+    capacity_target: float = 100.0
+    storage_arch: str = "dedicated"
+    drive_media: str = "auto"
+    flash_percent: int = 30
+    drive_bays: int = 12
+    backup_interval: float = 4.0
+    retention_days: int = 30
+    daily_change: float = 5.0
+    restore_mbps: float = 1000.0
+    offsite: str = "no"
+    immutable: str = "no"
+    restore_tested: str = "no"
+    mfa: str = "no"
+    segmentation: str = "no"
+    encryption: str = "no"
+    logging: str = "no"
+    patching: str = "no"
     raid: str = "Auto"
     uplink: str = "Auto"
     redundant_network: str = "yes"
@@ -68,11 +88,12 @@ def assess(r: Requirements) -> dict:
     forecast = round(r.data_tb * (1 + r.growth / 100), 1)
     storage = ceil(forecast / .8)
     network = max(network, 25 if r.vms >= 40 else 10)
-    storage_design = storage_plan(storage, r.drive_sizes, r.raid, r.workload, ai)
     proposed_network = network if r.uplink == "Auto" else int(r.uplink)
     configured_hosts = r.planned_hosts or hosts
     configured_gpu = r.planned_gpu_nodes or gpu_nodes
     configured_backup = r.planned_backup == "yes"
+    storage_design = architecture_plan(storage, r, ai, configured_hosts)
+    recovery = protection(r, forecast, configured_backup if r.project == "new" else backup)
     uplink_name = {10:"10GBASE-T / SFP+",25:"25G SFP28",40:"40G QSFP+",100:"100G QSFP28",200:"200G QSFP56",400:"400G QSFP-DD"}.get(proposed_network, f"{proposed_network} GbE")
     link_count = (configured_hosts + configured_gpu) * (2 if r.redundant_network == "yes" else 1)
     network_switches = max(2 if r.redundant_network == "yes" else 1, ceil(link_count / 40))
@@ -137,6 +158,16 @@ def assess(r: Requirements) -> dict:
         required.append(("Uplinks", f"Increase selected uplink from {proposed_network} to {network} GbE."))
     if r.project == "new" and not configured_backup:
         required.append(("Backup", "Add planned backup protection to meet recovery objectives."))
+    if storage_design["selected"]["usable"] < storage:
+        required.append(("Storage shortfall", f"Increase usable capacity from {storage_design['selected']['usable']:g} TB to the {storage:g} TB workload target."))
+    if r.storage_arch == "internal":
+        required.append(("Internal storage", "Validate per-host data distribution, network replication and failover; local RAID does not provide shared storage or host-level data replication."))
+    for label, passed in recovery["recovery_checks"].items():
+        if not passed:
+            required.append(("Recovery", label + " — requires improvement or verification."))
+    for label, passed in recovery["security"].items():
+        if not passed:
+            required.append(("Security", f"Implement or verify {label.lower()}."))
     if not required:
         required.append(("Validation", "Benchmark the design and test recovery against the business requirements."))
     # Illustrative planning allowances in USD; not current market quotations.
@@ -144,18 +175,21 @@ def assess(r: Requirements) -> dict:
         max(0, hosts - current_hosts) * host_cost
         + max(0, storage - current_storage) * 180
         + (6000 if current_network < network else 0)
-        + (4500 + forecast * 90 if backup_needed and not backup else 0)
+        + (4500 + recovery["repository"] * 90 * (2 if r.offsite == "yes" else 1) if backup_needed and not backup else 0)
         + gpu_add * (18000 + gpus_per_node * 25000)
     )
     if r.project == "new":
-        estimate = configured_hosts * host_cost + storage_design["selected"]["raw"] * 180 + storage_design["selected"]["total"] * 300 + network_switches * 6000
-        estimate += (4500 + forecast * 90) if configured_backup else 0
+        estimate = configured_hosts * host_cost + storage_design["selected"]["cost"] + network_switches * 6000
+        estimate += (4500 + recovery["repository"] * 90 * (2 if r.offsite == "yes" else 1)) if configured_backup else 0
         estimate += configured_gpu * (18000 + gpus_per_node * 25000)
         affordability = min(100, round((r.budget / CURRENCIES[r.currency][1]) / max(estimate, 1) * 100))
         scores["Budget fit"] = affordability
         score = round(score * .9 + affordability * .1)
+    scores["Recovery readiness"] = recovery["recovery_score"]
+    scores["Security controls"] = recovery["security_score"]
+    score = round(score * .8 + recovery["recovery_score"] * .1 + recovery["security_score"] * .1)
     return {
-        "storage_design": storage_design, "configured_hosts": configured_hosts,
+        "recovery": recovery, "storage_design": storage_design, "configured_hosts": configured_hosts,
         "configured_gpu": configured_gpu, "configured_backup": configured_backup,
         "uplink_name": uplink_name, "proposed_network": proposed_network, "link_count": link_count,
         "network_switches": network_switches, "vm_capacity": vm_capacity, "active_hosts": active_hosts,
@@ -165,5 +199,5 @@ def assess(r: Requirements) -> dict:
         "recommendations": required, "estimate": round(estimate),
         "backup_needed": backup_needed,
         "weight_memory_gb": round(r.parameters_b * 2, 1),
-        "storage_type": "Evaluate shared storage" if hosts >= 3 or storage > 40 else "Evaluate local storage",
+        "storage_type": {"dedicated": "Dedicated array", "nvme": "All-NVMe array", "hybrid": "Separate SSD/HDD tiers", "internal": "Server-local RAID"}[r.storage_arch],
     }

@@ -20,7 +20,7 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(len(plan["alternatives"]), 3)
 
     def test_proposed_design_score_penalties(self):
-        base = assess(parse_requirements("project=new&budget=999999999"))
+        base = assess(parse_requirements("project=new&budget=999999999&rto=1000&rpo=4&offsite=yes&immutable=yes&restore_tested=yes&mfa=yes&segmentation=yes&encryption=yes&logging=yes&patching=yes"))
         worse = assess(parse_requirements("project=new&budget=999999999&raid=RAID+0&planned_hosts=1&uplink=10&redundant_network=no&planned_backup=no"))
         self.assertEqual(base["score"], 100)
         self.assertLess(worse["score"], base["score"])

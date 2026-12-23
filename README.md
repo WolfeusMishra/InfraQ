@@ -2,7 +2,7 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.4 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.5 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ The current score covers compute, storage, network, host resilience and backup p
 - v0.2 (implemented): editable floor plans, rack elevations, equipment placement and device connections
 - v0.3: workload-based intake and score weights, new-build-only designer, illustrative hardware and GPU profiles, generic connection compatibility, currency estimates
 - v0.4: proposed-design scoring, RAID-aware storage sizing, network sizing, VM placement and generic licensing units
-- v0.5: cost optimization, licensing, security and recovery assessments
+- v0.5: storage architecture and capacity input modes, drive-media catalog, backup repository sizing, recovery and security assessment
 - v0.6: PDF architecture reports and bill of materials
 
 ## Architecture
@@ -45,3 +45,7 @@ Workload profiles use vendor-neutral CPU, RAM, network and price targets. Existi
 ## v0.4 assessment
 New-build scores use the proposed configuration against workload targets with a 10% affordability component. Select available drive capacities as comma-separated TB values; each option uses equal-sized drives within a group. RAID 0/1/5/6/10 are sized with up to 12 active drives per group (RAID 1 uses two, RAID 10 uses an even number), one dedicated hot spare per redundant group, and an 80% usable-capacity target. The recommended drive option minimizes illustrative raw-capacity and per-drive allowances; controller limits, performance and formatted capacity require validation. VM placement uses an integral per-host capacity and a spare host. Licensing supports generic per-core, per-host and per-VM quantities; actual vendor terms and fees are out of scope. Networking provides host link, switch and interface planning estimates, without measured latency.
 Currency reference snapshot: [ECB, 23 December 2026](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). EUR 1 = USD 1.0678, GBP 0.83670, INR 99.1450. Rates are a dated snapshot; equipment estimates remain illustrative.
+
+## v0.5 storage and recovery
+Choose workload sizing, available drive capacities, minimum total raw capacity (including hot spares), or minimum usable capacity. Media options include enterprise NVMe, SAS/SATA SSDs, NL-SAS/SATA 7.2K HDDs and legacy 10K/15K SAS HDDs, with manufacturer sources in the hardware catalog. Dedicated array, all-NVMe, hybrid (separate matching SAS or SATA flash/HDD pools), and internal server-local layouts are supported. Individual groups use equal-size, matching-media drives. NVMe cannot be paired with NL-SAS in the hybrid layout; platform-specific separate controllers and form factors require validation. Internal sizing uses equal per-host layouts and enforces available bays; aggregate local usable capacity does not imply shared storage or replicated data.
+Raw target is treated as a minimum before overhead; workload capacity shortfalls affect the score. Hybrid sizing uses the selected flash percentage with separate RAID groups and hot spares. Backup capacity assumes a full copy plus daily increments over the retention window, 20% free capacity and an optional second offsite copy. Restore throughput is an estimated transfer lower bound; application restart and recovery orchestration require testing. Recovery and declared security controls contribute 10% each to the overall score. Unverified controls default to no/unknown. See [CISA StopRansomware guide](https://www.cisa.gov/sites/default/files/2025-03/StopRansomware-Guide%20508.pdf).

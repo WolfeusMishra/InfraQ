@@ -2,3 +2,4 @@
 .catalog{width:100%;border-collapse:collapse;background:var(--panel);margin-top:20px}.catalog th,.catalog td{padding:15px;border-bottom:1px solid var(--border);text-align:left}.ring strong{max-width:100px;overflow-wrap:anywhere}.ring strong:has(+ small){line-height:1.05}.ring small{text-align:center}
 
 .table-scroll{overflow-x:auto}.table-scroll .catalog{white-space:nowrap;font-size:12px}.selected-row{background:#23453f;color:#a5f0d9}
+[hidden]{display:none!important}.metric strong{overflow-wrap:anywhere}

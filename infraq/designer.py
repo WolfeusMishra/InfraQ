@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from threading import RLock
 from uuid import uuid4
+from infraq.catalog import connection_issue
 
 DEVICE_TYPES = {
     "Server": 2,
@@ -148,6 +149,9 @@ def apply(state, data):
         interface = data.get("interface")
         if source == target or interface not in INTERFACES:
             raise ValueError("Choose two distinct devices and a supported interface.")
+        issue = connection_issue(source, target, interface)
+        if issue:
+            raise ValueError(issue)
         link = find(state["links"], data.get("link"), "connection") if action == "edit_link" else None
         details = {"source": source["id"], "target": target["id"], "interface": interface}
         if link:
@@ -162,8 +166,9 @@ def apply(state, data):
 
 
 class DesignStore:
-    def __init__(self, path):
+    def __init__(self, path, blank=False):
         self.path = Path(path)
+        self.blank = blank
 
     def _save(self, state):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -174,7 +179,10 @@ class DesignStore:
     def read(self, floors=1):
         with LOCK:
             if not self.path.exists():
-                self._save(seed(floors))
+                state = seed(floors)
+                if self.blank:
+                    state.update(racks=[], devices=[], links=[])
+                self._save(state)
             return json.loads(self.path.read_text(encoding="utf-8"))
 
     def change(self, data):

@@ -34,7 +34,7 @@ def url(floor, rack=""):
     return "/designer?" + urlencode({"floor": floor, "rack": rack})
 
 
-def render_designer(state, floor_id="", rack_id="", error=""):
+def render_designer(state, floor_id="", rack_id="", error="", target=None):
     floors, racks, devices, links = (state[k] for k in ("floors", "racks", "devices", "links"))
     floor = next((f for f in floors if f["id"] == floor_id), floors[0])
     fid = floor["id"]
@@ -96,12 +96,19 @@ def render_designer(state, floor_id="", rack_id="", error=""):
         connection_list += f'<details class="connection"><summary><span>{e(device_names[l["source"]])}</span><span class="wire">{e(l["interface"])}</span><span>{e(device_names[l["target"]])}</span></summary>{form("edit_link", link_fields(l), fid, rid, hidden(link=l["id"]), "Save connection", "connection-form")}{form("delete_link", "", fid, rid, hidden(link=l["id"]), "Remove connection")}</details>'
     if not connection_list:
         connection_list = '<p>No connections have been added.</p>'
+    target_panel = ""
+    if target:
+        counts = {"Server": 0, "GPU server": 0, "Storage array": 0, "Backup appliance": 0}
+        for d in devices:
+            if d["type"] in counts:
+                counts[d["type"]] += 1
+        target_panel = f'<section class="panel" style="margin-bottom:16px"><div class="sectionhead"><div><h2>Recommended design targets</h2><p>Compute {counts["Server"]}/{target["hosts"]} hosts · GPU {counts["GPU server"]}/{target["gpu_nodes"]} nodes · {target["storage"]} TB usable storage · {target["network"]} GbE. Catalog device counts are preliminary; validate capacity and redundancy before scoring.</p></div><a class="button secondary" href="/assessment?{e(target["query"])}">Assessment ↗</a></div></section>'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Data centre designer</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/designer.css"><script src="/designer.js" defer></script></head><body>
-<aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a href="/"><i>◈</i> Overview</a><a class="active" href="/designer"><i>⊞</i> Designer</a><a href="#connections"><i>⌘</i> Connections</a><a href="/#assessment"><i>▤</i> Assessment</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.2 · Design workspace</small></div></aside>
+<aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a href="/"><i>◈</i> Overview</a><a class="active" href="/designer"><i>⊞</i> Designer</a><a href="#connections"><i>⌘</i> Connections</a><a href="/#assessment"><i>▤</i> Assessment</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.3 · Design workspace</small></div></aside>
 <main class="design-main"><header><div><div class="crumb">Workspace / Data centre designer</div><h1>Data centre designer</h1><p>Arrange floors, racks and equipment. Connect devices across your site.</p></div><span class="pill"><span class="status-dot"></span> Saved locally</span></header>
 <div class="design-summary"><div><small>Floors</small><b>{len(floors)}</b></div><div><small>Racks</small><b>{len(racks)}</b></div><div><small>Devices</small><b>{len(devices)}</b></div><div><small>Connections</small><b>{len(links)}</b></div></div>
 {f'<div class="panel error" role="alert">{e(error)}</div>' if error else ''}
-<div class="design-columns"><section class="panel floor-plan"><div class="sectionhead"><div><h2>Floor plan</h2><p>Select a rack, or drag it to an empty grid position.</p></div><span class="tag neutral">4 × 3 grid</span></div><div class="floor-tabs">{floor_tabs}</div><div class="floor-grid">{"".join(cells)}</div><div class="plan-controls"><details><summary>Manage floors</summary>{floor_tools}</details><details open><summary>Add rack to {e(floor["name"])}</summary>{add_rack}</details></div><form id="drag-form" action="/designer" method="post">{hidden(action="move_rack",floor=fid,rack="", x="",y="")}</form></section>
+{target_panel}<div class="design-columns"><section class="panel floor-plan"><div class="sectionhead"><div><h2>Floor plan</h2><p>Select a rack, or drag it to an empty grid position.</p></div><span class="tag neutral">4 × 3 grid</span></div><div class="floor-tabs">{floor_tabs}</div><div class="floor-grid">{"".join(cells)}</div><div class="plan-controls"><details><summary>Manage floors</summary>{floor_tools}</details><details open><summary>Add rack to {e(floor["name"])}</summary>{add_rack}</details></div><form id="drag-form" action="/designer" method="post">{hidden(action="move_rack",floor=fid,rack="", x="",y="")}</form></section>
 <section class="panel elevation"><h2>Rack elevation</h2><p>Front view · Select equipment to edit</p>{rack_view}</section><section class="panel inspector"><h2>Equipment inspector</h2><p>Configure the selected rack and its devices.</p>{details}</section></div>
-<section class="panel connections" id="connections"><div class="sectionhead"><div><h2>Device connectivity</h2><p>Link equipment across any floor. Interface compatibility and cable distances require validation.</p></div><span class="tag neutral">{len(links)} links</span></div>{connection_list}<h3>New connection</h3>{connection_form}</section>
-<footer>InfraQ · Developed by Wolfeus LakeHouse <span>Visual design prototype · v0.2</span></footer></main></body></html>'''
+<section class="panel connections" id="connections"><div class="sectionhead"><div><h2>Device connectivity</h2><p>Link equipment across any floor. Generic interface compatibility is checked; port counts and distances still require validation.</p></div><span class="tag neutral">{len(links)} links</span></div>{connection_list}<h3>New connection</h3>{connection_form}</section>
+<footer>InfraQ · Developed by Wolfeus LakeHouse <span>Visual design prototype · v0.3</span></footer></main></body></html>'''

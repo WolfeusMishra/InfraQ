@@ -1,6 +1,6 @@
 """Transparent, preliminary infrastructure sizing and readiness calculations."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ceil
 from infraq.catalog import PROFILES, CURRENCIES
 from infraq.storage import architecture_plan
@@ -94,6 +94,12 @@ def assess(r: Requirements) -> dict:
     configured_backup = r.planned_backup == "yes"
     storage_design = architecture_plan(storage, r, ai, configured_hosts)
     recovery = protection(r, forecast, configured_backup if r.project == "new" else backup)
+    workload_storage = None
+    if storage_design["selected"]["usable"] < storage:
+        try:
+            workload_storage = architecture_plan(storage, replace(r, capacity_mode="auto"), ai, configured_hosts)
+        except ValueError:
+            pass
     uplink_name = {10:"10GBASE-T / SFP+",25:"25G SFP28",40:"40G QSFP+",100:"100G QSFP28",200:"200G QSFP56",400:"400G QSFP-DD"}.get(proposed_network, f"{proposed_network} GbE")
     link_count = (configured_hosts + configured_gpu) * (2 if r.redundant_network == "yes" else 1)
     network_switches = max(2 if r.redundant_network == "yes" else 1, ceil(link_count / 40))
@@ -189,7 +195,7 @@ def assess(r: Requirements) -> dict:
     scores["Security controls"] = recovery["security_score"]
     score = round(score * .8 + recovery["recovery_score"] * .1 + recovery["security_score"] * .1)
     return {
-        "recovery": recovery, "storage_design": storage_design, "configured_hosts": configured_hosts,
+        "recovery": recovery, "storage_design": storage_design, "workload_storage": workload_storage, "configured_hosts": configured_hosts,
         "configured_gpu": configured_gpu, "configured_backup": configured_backup,
         "uplink_name": uplink_name, "proposed_network": proposed_network, "link_count": link_count,
         "network_switches": network_switches, "vm_capacity": vm_capacity, "active_hosts": active_hosts,

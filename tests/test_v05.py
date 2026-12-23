@@ -12,6 +12,13 @@ class ExtendedStorageTests(unittest.TestCase):
             self.assertEqual(plan["pools"][0]["media"], "nvme")
             self.assertIn("Proposed:", render(r))
 
+    def test_raw_request_below_workload_gets_recommended_configuration(self):
+        r = parse_requirements("project=new&storage_arch=hybrid&capacity_mode=raw&capacity_target=100")
+        result = assess(r)
+        self.assertLess(result["storage_design"]["selected"]["usable"], result["storage"])
+        self.assertGreaterEqual(result["workload_storage"]["selected"]["usable"], result["storage"])
+        self.assertIn("Workload-capacity recommendation", render(r))
+
     def test_hybrid_keeps_independent_pools(self):
         plan = assess(parse_requirements("project=new&storage_arch=hybrid&drive_media=sas_ssd&capacity_mode=usable&capacity_target=100"))["storage_design"]
         self.assertEqual([p["media"] for p in plan["pools"]], ["sas_ssd", "nl_sas"])

@@ -9,17 +9,17 @@ class Requirements:
     vms: int = 48
     vcpu: int = 4
     ram_gb: int = 16
-    data_tb: float = 40
-    growth: float = 110
+    data_tb: float = 40.0
+    growth: float = 110.0
     hosts: int = 3
-    storage_tb: float = 80
+    storage_tb: float = 80.0
     network_gbps: int = 10
     backup: bool = False
     floors: int = 1
-    rto: float = 4
-    rpo: float = 1
-    parameters_b: float = 0
-    budget: float = 75000
+    rto: float = 4.0
+    rpo: float = 1.0
+    parameters_b: float = 0.0
+    budget: float = 75000.0
 
 
 def assess(r: Requirements) -> dict:

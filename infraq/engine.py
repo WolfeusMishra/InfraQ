@@ -5,6 +5,7 @@ from math import ceil
 from infraq.catalog import PROFILES, CURRENCIES
 from infraq.storage import architecture_plan
 from infraq.recovery import protection
+from infraq.benchmarks import INDUSTRIES, benchmark, normalized_weights, weighted_score
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,8 @@ class Requirements:
     rto: float = 4.0
     rpo: float = 1.0
     parameters_b: float = 0.0
+    industry: str = "general"
+    weight_overrides: tuple = ()
     budget: float = 75000.0
     project: str = "upgrade"
     workload: str = "virtualization"
@@ -88,6 +91,8 @@ def assess(r: Requirements) -> dict:
     forecast = round(r.data_tb * (1 + r.growth / 100), 1)
     storage = ceil(forecast / .8)
     network = max(network, 25 if r.vms >= 40 else 10)
+    if r.industry != "general":
+        network = max(network, INDUSTRIES[r.industry][3])
     proposed_network = network if r.uplink == "Auto" else int(r.uplink)
     configured_hosts = r.planned_hosts or hosts
     configured_gpu = r.planned_gpu_nodes or gpu_nodes
@@ -124,7 +129,6 @@ def assess(r: Requirements) -> dict:
     if ai:
         scores["GPU capacity"] = min(100, round(existing_gpu_capacity / max(gpu_target_capacity, 1) * 100)) if not gpu_add else min(90, round(existing_gpu_capacity / max(gpu_target_capacity, 1) * 100), round(existing_gpu_nodes / gpu_nodes * 100))
         weights = (.15, .15, .20, .10, .10, .30)
-    score = round(sum(value * weight for value, weight in zip(scores.values(), weights)))
     if r.project == "new":
         scores = {
             "Compute": min(100, round(configured_hosts / hosts * 100)) if vm_capacity else 0,
@@ -136,8 +140,7 @@ def assess(r: Requirements) -> dict:
         if ai:
             scores["GPU capacity"] = min(100, round(configured_gpu / gpu_nodes * 100))
         scores = {key: round(value) for key, value in scores.items()}
-        score = round(sum(value * weight for value, weight in zip(scores.values(), weights)))
-
+    
 
     required = []
     if current_hosts < hosts:
@@ -190,17 +193,22 @@ def assess(r: Requirements) -> dict:
         estimate += configured_gpu * (18000 + gpus_per_node * 25000)
         affordability = min(100, round((r.budget / CURRENCIES[r.currency][1]) / max(estimate, 1) * 100))
         scores["Budget fit"] = affordability
-        score = round(score * .9 + affordability * .1)
     scores["Recovery readiness"] = recovery["recovery_score"]
     scores["Security controls"] = recovery["security_score"]
-    score = round(score * .8 + recovery["recovery_score"] * .1 + recovery["security_score"] * .1)
     weighting = {key: value * (.72 if r.project == "new" else .8)
                  for key, value in zip(scores, weights)}
     if r.project == "new":
         weighting["Budget fit"] = .08
     weighting.update({"Recovery readiness": .1, "Security controls": .1})
+    sector = benchmark(r, recovery, proposed_network if r.project == "new" else current_network,
+                       configured_backup if r.project == "new" else backup)
+    if r.industry != "general":
+        scores["Industry fit"] = sector["score"]
+        required.extend(("Industry benchmark", name) for name, passed in sector["checks"].items() if not passed)
+    weighting = normalized_weights(r, weighting)
+    score = weighted_score(scores, weighting)
     return {
-        "weights": weighting, "recovery": recovery, "storage_design": storage_design, "workload_storage": workload_storage, "configured_hosts": configured_hosts,
+        "benchmark": sector, "weights": weighting, "recovery": recovery, "storage_design": storage_design, "workload_storage": workload_storage, "configured_hosts": configured_hosts,
         "configured_gpu": configured_gpu, "configured_backup": configured_backup,
         "uplink_name": uplink_name, "proposed_network": proposed_network, "link_count": link_count,
         "network_switches": network_switches, "vm_capacity": vm_capacity, "active_hosts": active_hosts,

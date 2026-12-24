@@ -14,6 +14,8 @@ from infraq.storage import RAIDS, parse_drive_sizes
 
 from infraq.engine import Requirements, assess
 from infraq.layout import evaluate_layout
+from infraq.benchmarks import INDUSTRIES, CATEGORIES
+from infraq.optimizer import budget_plan
 from infraq.report import report_pdf
 from infraq.designer import DesignStore
 from infraq.designer_view import CSRF, render_designer
@@ -36,6 +38,7 @@ LIMITS = {
 CHOICES = {
     "project": {"upgrade": "Existing data centre / upgrade", "new": "Brand-new data centre"},
     "workload": WORKLOADS,
+    "industry": {key: value[0] for key, value in INDUSTRIES.items()},
     "ai": {"no": "Conventional data centre", "yes": "AI data centre / AI workloads"},
     "cluster": {"no": "Standalone GPU nodes", "yes": "Multi-GPU cluster"},
     "ai_task": {"inference": "Inference", "training": "Training"},
@@ -70,6 +73,8 @@ def parse_requirements(query):
             if params[name][0] not in CHOICES[name]:
                 raise ValueError(f"Choose a valid {name}.")
             values[name] = params[name][0]
+        elif name == "weight_overrides":
+            continue
         elif name in params:
             try:
                 value = type(original)(params[name][0])
@@ -85,6 +90,18 @@ def parse_requirements(query):
             values["capacity_mode"] = "drives"
         else:
             values["drive_sizes"] = ""
+    overrides = []
+    for key, category in CATEGORIES.items():
+        raw = params.get("weight_" + key, [""])[0].strip()
+        if raw:
+            try:
+                weight = float(raw)
+            except ValueError:
+                raise ValueError(f"Enter a numeric weight for {category}.") from None
+            if not math.isfinite(weight) or not 0 <= weight <= 100:
+                raise ValueError(f"{category} weight must be between 0 and 100.")
+            overrides.append((category, weight))
+    values["weight_overrides"] = tuple(overrides)
     return Requirements(**values)
 
 
@@ -101,8 +118,12 @@ def dropdown(name, label, value):
 
 def intake(r, error=""):
     profile = "".join(dropdown(n, label, getattr(r, n)) for n, label in [
-        ("project", "Project type"), ("workload", "Primary workload"),
+        ("project", "Project type"), ("industry", "Industry benchmark"), ("workload", "Primary workload"),
         ("ai", "Data centre type"), ("currency", "Cost currency")])
+    overrides = dict(r.weight_overrides)
+    weight_fields = "".join(
+        f'<label>{category}<input type="number" name="weight_{key}" min="0" max="100" step="any" value="{overrides.get(category, "")}" placeholder="Default"></label>'
+        for key, category in CATEGORIES.items())
     ai_fields = "".join(dropdown(n, label, getattr(r, n)) for n, label in [
         ("cluster", "GPU deployment"), ("ai_task", "AI workload"), ("gpu_memory", "Target GPU memory")])
     ai_fields += input_field("parameters_b", "Model parameters (billions)", r.parameters_b)
@@ -132,9 +153,10 @@ def intake(r, error=""):
     network_fields = dropdown("uplink","Selected host uplink",r.uplink) + dropdown("redundant_network","Network redundancy",r.redundant_network) + dropdown("license_basis","License counting basis",r.license_basis)
     proposed_fields = input_field("planned_hosts","Proposed compute hosts",r.planned_hosts,"0 = automatic sizing") + input_field("planned_gpu_nodes","Proposed GPU nodes",r.planned_gpu_nodes,"0 = automatic sizing") + dropdown("planned_backup","Proposed backup",r.planned_backup)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Project intake</title><link rel="stylesheet" href="/style.css"><script src="/intake.js" defer></script></head><body>
-    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.6 · Planning workspace</small></div></aside>
+    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.7 · Planning workspace</small></div></aside>
     <main><header><div><div class="crumb">Workspace / Project intake</div><h1>Plan your infrastructure</h1><p>Tell us about the project and workload to calculate an appropriate architecture.</p></div></header>
     <form method="get" action="/assessment"><section class="panel"><h2>Project profile</h2><div class="form-grid">{profile}</div></section>
+    <section class="panel form-panel"><details><summary>Customize scoring weights</summary><p>Use 0–100 relative points. Blank fields use profile defaults. Active weights are normalized to 100%. GPU applies to AI, budget fit to new builds and industry fit to sector profiles.</p><div class="form-grid">{weight_fields}</div></details></section>
     <section id="ai-inputs" class="panel form-panel"><h2>AI &amp; GPU requirements</h2><p>Preliminary model sizing and GPU topology.</p><div class="form-grid">{ai_fields}</div></section>
     <section class="panel form-panel"><h2>Workload &amp; recovery targets</h2><div class="form-grid">{target}</div></section>
     <section class="panel form-panel"><h2>Storage &amp; RAID sizing</h2><p>Choose sizing method, storage architecture, media and RAID. Hybrid tiers are sized independently.</p><div class="form-grid">{storage_fields}</div></section>
@@ -151,6 +173,22 @@ def render(r, error="", query=""):
 
     a = assess(r)
     score = a["score"]
+    sector = a["benchmark"]
+    checks = "".join(f'<li>{"✓" if passed else "Gap"} · {escape(label)}</li>' for label, passed in sector["checks"].items())
+    package = budget_plan(r, a)
+    if package["score"] is None:
+        advice = "No complete build fits this budget."
+        if package["cost"] is not None:
+            advice += " Lowest evaluated build " + money(package["cost"], r.currency)
+    elif not package["actions"]:
+        advice = "No score-improving package fits the budget."
+    else:
+        actions = "".join(f"<li>{escape(action)}</li>" for action in package["actions"])
+        remaining = r.budget - package["cost"] * CURRENCIES[r.currency][1]
+        advice = f'<b>{money(package["cost"], r.currency)} · Projected score {package["score"]}/100</b><p>Budget remaining {r.currency} {remaining:,.0f}</p><ul>{actions}</ul>'
+    insights = f"""<div class="grid" id="benchmarks">
+    <section class="panel"><h2>{sector["name"]} benchmark</h2><p>{sector["score"]}/100 · Illustrative planning targets</p><ul>{checks}</ul><p class="note">General business is a reference comparison. Sector selections also affect the score and network target.</p></section>
+    <section class="panel"><h2>{"Build within budget" if r.project == "new" else "Best upgrades within budget"}</h2><p>Budget {r.currency} {r.budget:,.0f} · Highest projected score among evaluated packages</p>{advice}<p class="note">Illustrative prices. Upgrade packages close individual capacity, connectivity and backup gaps. Security work and licensing fees require separate quotes.</p></section></div>"""
     is_new = r.project == "new"
     usd_budget = r.budget / CURRENCIES[r.currency][1]
     designer_link = f'<a class="button" href="/designer?floors={r.floors}">Open new-build designer →</a>' if is_new else ""
@@ -165,7 +203,7 @@ def render(r, error="", query=""):
         ("Estimated build" if is_new else "Estimated upgrades", money(a["estimate"], r.currency), f"Illustrative {r.currency} allowance"),
     ]
     cards = "".join(f'<article class="metric"><span>{title}</span><strong>{value}</strong><small>{note}</small></article>' for title, value, note in metrics)
-    bars = "".join(f'<div class="bar-row"><span>{name}</span><div class="track"><div style="width:{value}%;background:{"#3ab895" if value >= 85 else "#e2ae62"}"></div></div><b>{value}</b></div>' for name, value in a["scores"].items())
+    bars = "".join(f'<div class="bar-row"><span>{name} · {a["weights"][name]*100:.1f}%</span><div class="track"><div style="width:{value}%;background:{"#3ab895" if value >= 85 else "#e2ae62"}"></div></div><b>{value}</b></div>' for name, value in a["scores"].items())
     tasks = "".join(f'<li><div class="task-icon">{index:02}</div><div><b>{category}</b><p>{description}</p></div></li>' for index, (category, description) in enumerate(a["recommendations"], 1))
     budget_pct = min(100, round(a["estimate"] / max(usd_budget, 1) * 100))
     budget_note = "Within planning budget" if a["estimate"] <= usd_budget else "Exceeds planning budget"
@@ -196,14 +234,14 @@ def render(r, error="", query=""):
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Infrastructure assessment</title><link rel="stylesheet" href="/style.css"></head>
 <body><aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div>
-<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.6 · Design workspace</small></div></aside>
+<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#benchmarks"><i>◈</i> Benchmarks &amp; budget</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.7 · Design workspace</small></div></aside>
 <main><header><div><div class="crumb">Workspace / Infrastructure assessment</div><h1>Infrastructure overview</h1><p>Plan, evaluate and improve your data centre.</p></div><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements ↗</a>{report_link}{designer_link}</header>
 <div class="project" id="overview"><div><small>ASSESSMENT WORKSPACE</small><h2>{escape(CHOICES["project"][r.project])}</h2><p>{escape(WORKLOADS[r.workload])} · {r.floors} floor(s) · {r.vms} virtual machines · {r.data_tb:g} TB current data</p></div><div class="pill"><span class="status-dot"></span> Preliminary assessment</div></div>
 <div class="metrics">{cards}</div>
 <div class="grid" id="assessment"><section class="panel scoring"><div class="sectionhead"><div><h2>InfraQ score</h2><p>Readiness against the planning target</p></div><span class="tag">{rating}</span></div><div class="scorebox"><div class="ring" style="--score:{score}%"><div><strong>{score_label}</strong><small>/ 100</small></div></div><div><h3>{rating}</h3><p>{"Proposed configuration scored against workload targets, RAID suitability, redundancy, budget, recovery and security. Physical validation remains pending." if is_new else "Workload-specific capacity, redundancy and protection criteria."}</p></div></div><div class="bars">{bars}</div></section>
 <section class="panel" id="architecture"><div class="sectionhead"><div><h2>Recommended architecture</h2><p>Logical connectivity · preliminary topology</p></div><span class="tag neutral">Target</span></div><div class="topology"><div class="node main-node"><b>Redundant core switches</b><small>Network fabric</small></div><div class="connector">{a["network"]} GbE</div><div class="node compute"><b>{a["configured_hosts"] if is_new else a["hosts"]} × compute hosts</b><small>{a["cores"]} cores · {a["ram"]} GB RAM each</small></div><div class="connector">Storage / backup network</div><div class="branches"><div class="node"><b>{selected["usable"]:g} TB usable</b><small>{a["storage_type"]}</small></div><div class="node"><b>{"Backup repository" if a["backup_needed"] else "No data declared"}</b><small>Isolated recovery tier</small></div></div></div><p class="note">GPU target: {a["gpu_nodes"]} node(s) · proposed {a["configured_gpu"]}, {a["gpus_per_node"]} GPU(s) per node · {a["gpu_required_gb"]} GB preliminary model memory. Validate interfaces and selected hardware.</p></section></div>
-{storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>Upgrade checklist</h2><p>Actions to close the capacity and protection gaps</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
-<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.6</span></footer></main></body></html>"""
+{insights}{storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>Upgrade checklist</h2><p>Actions to close the capacity and protection gaps</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
+<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.7</span></footer></main></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):

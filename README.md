@@ -2,17 +2,13 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.6 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.7 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
-## Run locally
+## Open InfraQ
 
-Python 3.9 or later. No third-party dependencies for this release.
+[Open the private InfraQ dashboard](https://effective-goggles-xq7pq5gxqx7fvwg-8080.app.github.dev/) while the Codespace is running. If it has paused, resume **effective goggles** from [GitHub Codespaces](https://github.com/codespaces) and open the private InfraQ port. If the service needs a manual start, run `bash .devcontainer/start.sh` in the Codespace terminal.
 
-```bash
-python3 app.py
-```
-
-Open http://127.0.0.1:8080 in your browser. The example assessment is editable. Begin with the project intake, and select a brand-new data centre to open Designer and build a floor plan, arrange racks, install equipment at available rack units and connect devices. The design is saved locally to the ignored .infraq/design.json file.
+Select a project type and workload to start an assessment. Brand-new projects can open the designer. Designs are stored in the Codespace workspace.
 
 ## Engineering assumptions
 
@@ -28,6 +24,8 @@ The current score covers compute, storage, network, host resilience and backup p
 - v0.5: storage architecture and capacity input modes, drive-media catalog, backup repository sizing, recovery and security assessment
 - v0.6: saved-layout scoring, cost estimates, PDF reports and bill of materials
 
+- v0.7: industry benchmarks, editable scoring weights and budget-constrained recommendations
+
 ## Architecture
 
 - `app.py`: Python web server and dashboard rendering
@@ -40,7 +38,7 @@ The current score covers compute, storage, network, host resilience and backup p
 Developed by Wolfeus LakeHouse.
 
 ## v0.3 assumptions
-Workload profiles use vendor-neutral CPU, RAM, network and price targets. Existing infrastructure uses declared capacity and workload-specific weights. A new build is unscored until inventory is validated. The editor shows target counts alongside actual equipment counts. GPU memory estimates use planning multipliers (2.5 GB per billion parameters for inference, 16 GB for training) and 80% usable capacity, not benchmarked GPU performance. Currency allowances use fixed illustrative rates (1 USD = 0.92 EUR, 0.79 GBP, 84 INR); enter the budget in the selected currency. Generic interface rules reject obvious mismatches; port-level and vendor-specific compatibility remain future work. Existing v0.2 layouts remain locally in the original design file; new-build layouts use a separate file.
+Workload profiles use vendor-neutral CPU, RAM, network and price targets. Existing infrastructure uses declared capacity and workload-specific weights. New builds are scored against their workload plan. The editor shows target counts alongside actual equipment counts. GPU memory estimates use planning multipliers (2.5 GB per billion parameters for inference, 16 GB for training) and 80% usable capacity, not benchmarked GPU performance. Currency allowances use the dated ECB snapshot below; enter the budget in the selected currency. Generic interface rules reject obvious mismatches; port-level and vendor-specific compatibility remain future work. Existing v0.2 layouts remain locally in the original design file; new-build layouts use a separate file.
 
 ## v0.4 assessment
 New-build scores use the proposed configuration against workload targets with a 10% affordability component. Select available drive capacities as comma-separated TB values; each option uses equal-sized drives within a group. RAID 0/1/5/6/10 are sized with up to 12 active drives per group (RAID 1 uses two, RAID 10 uses an even number), one dedicated hot spare per redundant group, and an 80% usable-capacity target. The recommended drive option minimizes illustrative raw-capacity and per-drive allowances; controller limits, performance and formatted capacity require validation. VM placement uses an integral per-host capacity and a spare host. Licensing supports generic per-core, per-host and per-VM quantities; actual vendor terms and fees are out of scope. Networking provides host link, switch and interface planning estimates, without measured latency.
@@ -62,3 +60,9 @@ The migrated-designs directory preserves the two prior locally saved layouts. St
 The assessor shows the workload plan. For a new build, open the designer to see the saved layout score and costs after each edit. Declare usable TB on storage arrays or on compute servers for internal storage. Older devices default to zero declared TB. Network coverage checks the two fastest links to distinct Ethernet switches per server. Backup requires an appliance connected to a network switch. GPU and server counts use the selected planning profiles. Security and recovery controls remain self-declared.
 
 The designer PDF includes the physical inventory, floor diagrams, rack elevations and connections. The assessment PDF covers the workload plan. Layout pricing uses planning allowances for the chosen hardware, storage per usable TB, racks and links. The PDF uses standard Western fonts with INR currency text. The design remains in the Codespace volume until exported or committed.
+
+## v0.7 benchmarks and budget planning
+
+Industry profiles are illustrative planning assumptions, not compliance standards. Each compares full restore time, backup frequency, uplink speed, offsite and isolated backup, and declared security controls. General business is a reference comparison. Sector profiles also raise the network target where applicable and emphasize two priority categories. Blank scoring fields retain profile defaults. Enter relative points from 0 to 100. Active weights are normalized and shared by the assessment, designer and PDF.
+
+Existing upgrades compare combinations of complete storage, network, backup and GPU packages with affordable compute-host counts. The highest rounded score wins, with lower spend breaking ties. New builds compare workload-sized configurations that retain capacity minimums and include redundancy and backup. Costs exclude vendor licensing and security implementation fees. A high score never certifies recovery or regulatory compliance.

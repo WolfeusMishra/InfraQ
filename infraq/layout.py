@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from infraq.catalog import PROFILES, CURRENCIES
 from infraq.engine import assess
 from infraq.recovery import protection
+from infraq.benchmarks import benchmark, weighted_score
 
 
 def evaluate_layout(r, state):
@@ -55,7 +56,11 @@ def evaluate_layout(r, state):
     estimate += len(state["racks"]) * 1500 + len(state["links"]) * 150
     scores["Budget fit"] = min(100, round(100 * r.budget / CURRENCIES[r.currency][1] / max(estimate, 1)))
     weights = target["weights"]
-    score = round(sum(scores[key] * weight for key, weight in weights.items()))
+    minimum_speed = min((max(links[d["id"]].values(), default=0) for d in servers), default=0)
+    sector = benchmark(r, target["recovery"], minimum_speed, backup)
+    if r.industry != "general":
+        scores["Industry fit"] = sector["score"]
+    score = weighted_score(scores, weights)
     gaps = []
     if len(state["floors"]) != r.floors:
         gaps.append(("Floors", f"Review {len(state['floors'])} configured floors against the requested {r.floors}."))
@@ -75,8 +80,10 @@ def evaluate_layout(r, state):
         gaps.append(("Budget", "Review the layout cost against the available budget."))
     gaps.extend((category, action) for category, action in target["recommendations"]
                 if category in ("Security", "Recovery", "RAID", "Internal storage"))
+    if r.industry != "general":
+        gaps.extend(("Industry benchmark", name) for name, passed in sector["checks"].items() if not passed)
     if not gaps:
         gaps.append(("Validation", "Test failover, throughput and recovery against the workload objectives."))
-    return dict(score=score, scores=scores, estimate=round(estimate), recommendations=gaps,
+    return dict(benchmark=sector, score=score, scores=scores, estimate=round(estimate), recommendations=gaps,
                 counts=counts, storage=storage, hosts=host_count, gpu=gpu, backup=backup,
                 weights=weights, target=target, state=state)

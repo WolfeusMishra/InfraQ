@@ -1,6 +1,7 @@
 """Printable, dependency-free A4 report for the plan and saved layout."""
 from textwrap import wrap
 
+from infraq.optimizer import budget_plan
 from infraq.catalog import WORKLOADS, DRIVE_CATALOG, money, FX_DATE
 
 
@@ -18,7 +19,7 @@ class Report:
     def new_page(self):
         self.pages.append(["0.07 0.15 0.23 rg 0 784 595 58 re f"])
         self.text(34, 807, "InfraQ    /    Infrastructure assessment", 17, True, "1 1 1")
-        self.text(400, 810, "Wolfeus LakeHouse     v0.6", 10, True, "1 1 1")
+        self.text(400, 810, "Wolfeus LakeHouse     v0.7", 10, True, "1 1 1")
         self.text(34, 25, "Planning estimates    /    Hardware and recovery require validation", 9)
         self.text(505, 25, f"Page {len(self.pages)}", 9)
         self.y = 758
@@ -107,6 +108,21 @@ def report_pdf(r, plan, layout=None):
     doc.line(f"Targets: {plan['hosts']} compute hosts, {plan['gpu_nodes']} GPU nodes, {plan['storage']} TB usable, {plan['network']} GbE.")
     if layout:
         doc.line(f"Saved: {layout['hosts']} compute hosts, {layout['gpu']} GPU nodes, {layout['storage']:g} TB usable.")
+    sector = result["benchmark"]
+    doc.heading(sector["name"] + " benchmark")
+    doc.line(f"Illustrative planning targets / {sector['score']}/100")
+    for name, passed in sector["checks"].items():
+        doc.line(f"{'Met' if passed else 'Gap'} / {name}")
+    package = budget_plan(r, plan)
+    doc.heading("Budget options for the workload plan")
+    if package["actions"]:
+        doc.line(f"Projected score {package['score']}/100 / {money(package['cost'], r.currency)}")
+        for action in package["actions"]:
+            doc.line(action)
+    elif package["score"] is None:
+        doc.line("No evaluated full build fits the budget.")
+    else:
+        doc.line("No score-improving package fits the budget.")
     doc.heading("Score breakdown")
     for name, score in result["scores"].items():
         doc.line(f"{name}    /    {score}/100    /    Weight {plan['weights'][name]*100:g}%")

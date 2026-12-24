@@ -2,7 +2,7 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.9 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Open InfraQ
 
@@ -29,6 +29,9 @@ The current score covers compute, storage, network, host resilience and backup p
 - v0.7: industry benchmarks, editable scoring weights and budget-constrained recommendations
 
 - v0.8: storage capacity forecasting with chronological validation and a 10% default
+
+- v0.9: resource forecasting, handbook and redesigned reports
+- v1.0: inventory-based action checklist and score projections
 
 ## Architecture
 
@@ -86,3 +89,7 @@ The repository includes annual retained file volumes from [Wikimedia Commons, CC
 The optional hourly CSV accepts 72–336 UTC readings of aggregate peak CPU cores, RAM GB, GPU equivalents and VRAM GB. Each resource gets its own least-squares model with a 24-hour lag, compared with a previous-day baseline on the last 24 hours. The selected forecast cannot reduce the observed peak. Server recommendations minimize catalog fleet cost subject to VM placement, utilization and a spare host. GPU sizing uses aggregate demand, the chosen hardware and the model memory estimate. The same sizing feeds scoring, budget options, the designer and the redesigned PDF.
 
 [MIT Supercloud](https://github.com/MIT-AI-Accelerator/MIT-Supercloud-Dataset) and [Alibaba model serving](https://github.com/alibaba/clusterdata/blob/master/cluster-trace-v2026-maas/docs/schema.md) are research candidates. Models fit the user's history per assessment. The public datasets are not bundled or used as production coefficients.
+
+## v1.0 inventory checklist
+
+For an existing fleet, enter the common per-host core and RAM specifications. A zero uses the recommended profile for that property. The designer accepts individual server values. Reference-host equivalents are limited by the lowest of CPU, RAM and VM fit ratios, capped at one per host. Each action shows the current state, target, estimated cost and independent score change where calculable. Projections are not additive. Costs use planning allowances; unknown costs require a quote. A new-build checklist compares the proposal with its workload target. The full build estimate remains separate from corrective costs.

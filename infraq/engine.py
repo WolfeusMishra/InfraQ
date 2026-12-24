@@ -18,6 +18,9 @@ class Requirements:
     data_tb: float = 40.0
     growth: float = DEFAULT_GROWTH
     hosts: int = 3
+    existing_cores: int = 0
+    existing_ram_gb: int = 0
+    added_hosts: int = 0
     storage_tb: float = 80.0
     network_gbps: int = 10
     backup: bool = False
@@ -71,7 +74,7 @@ class Requirements:
 
 
 
-def assess(r: Requirements) -> dict:
+def evaluate(r: Requirements) -> dict:
     ai = r.ai == "yes" or r.workload == "ai"
     cores, ram, host_cost, network, overcommit = PROFILES["ai" if ai else r.workload]
     vm_capacity = int(min(cores * overcommit * .75 / r.vcpu, ram * .75 / r.ram_gb))
@@ -79,6 +82,14 @@ def assess(r: Requirements) -> dict:
     if r.usage:
         cores, ram, host_cost, vm_capacity, hosts = choose_server(r, overcommit)
     current_hosts = r.hosts if r.project == "upgrade" else 0
+    installed_cores = r.existing_cores or cores
+    installed_ram = r.existing_ram_gb or ram
+    installed_slots = int(min(installed_cores * overcommit * .75 / r.vcpu, installed_ram * .75 / r.ram_gb))
+    # One reference host represents the recommended profile. Include VM fit
+    # so an undersized host cannot earn credit for VMs it cannot run.
+    fraction = min(1, installed_cores / cores, installed_ram / ram, installed_slots / max(vm_capacity, 1))
+    equivalents = current_hosts * fraction + r.added_hosts
+    missing_hosts = max(0, ceil(hosts - equivalents - 1e-9)) if vm_capacity else 0
     current_storage = r.storage_tb if r.project == "upgrade" else 0
     current_network = r.network_gbps if r.project == "upgrade" else 0
     backup = r.backup and r.project == "upgrade"
@@ -124,10 +135,10 @@ def assess(r: Requirements) -> dict:
 
     backup_needed = r.data_tb > 0 or ai or r.vms > 0
     scores = {
-        "Compute": min(100, round(current_hosts / hosts * 100)),
+        "Compute": min(100, round(equivalents / hosts * 100) if vm_capacity else 0),
         "Storage": min(100, round(current_storage / max(storage, 1) * 100)),
         "Networking": min(100, round(current_network / network * 100)),
-        "Host resilience": 100 if current_hosts >= hosts else 40 if current_hosts > 1 else 0,
+        "Host resilience": 100 if equivalents >= hosts and vm_capacity else 40 if current_hosts + r.added_hosts > 1 else 0,
         "Data protection": 100 if backup or not backup_needed else 0,
     }
     weights = (.25, .25, .15, .15, .20)
@@ -151,46 +162,9 @@ def assess(r: Requirements) -> dict:
         scores = {key: round(value) for key, value in scores.items()}
     
 
-    required = []
-    if current_hosts < hosts:
-        required.append(("Compute", f"Add {hosts - current_hosts} compute host(s), each with {cores} cores and {ram} GB RAM."))
-    if current_storage < storage:
-        required.append(("Storage", f"Add {storage - current_storage:g} TB usable storage to meet the planning target."))
-    if current_network < network:
-        required.append(("Networking", f"Evaluate redundant {network} GbE links and compatible optics and switching where applicable."))
-    if backup_needed and not backup:
-        required.append(("Protection", "Add an isolated backup repository and validate recovery against RTO and RPO."))
-    if gpu_add:
-        required.append(("GPU cluster", f"Add {gpu_add} GPU node(s) with {gpus_per_node} × {gpu_memory} GB GPUs. Benchmark the model, interconnect and training/inference memory."))
-    if not vm_capacity:
-        required.append(("VM fit", "A single VM exceeds the selected host profile at target utilization. Select a larger server before deployment."))
-    if storage_design["suitability"] < 100:
-        required.append(("RAID", f"Consider {storage_design['recommended']} for the workload; selected {storage_design['selected']['raid']} has a lower suitability score."))
-    if r.project == "new" and configured_hosts < hosts:
-        required.append(("VM capacity", f"Increase planned compute hosts from {configured_hosts} to {hosts} for N+1 capacity."))
-    if r.project == "new" and configured_gpu < gpu_nodes:
-        required.append(("GPU capacity", f"Increase the proposed GPU node count from {configured_gpu} to {gpu_nodes}."))
-    if r.project == "new" and r.redundant_network == "no":
-        required.append(("Network availability", "Use redundant host uplinks to independent switches."))
-    if r.project == "new" and proposed_network < network:
-        required.append(("Uplinks", f"Increase selected uplink from {proposed_network} to {network} GbE."))
-    if r.project == "new" and not configured_backup:
-        required.append(("Backup", "Add planned backup protection to meet recovery objectives."))
-    if storage_design["selected"]["usable"] < storage:
-        required.append(("Storage shortfall", f"Increase usable capacity from {storage_design['selected']['usable']:g} TB to the {storage:g} TB workload target."))
-    if r.storage_arch == "internal":
-        required.append(("Internal storage", "Validate per-host data distribution, network replication and failover; local RAID does not provide shared storage or host-level data replication."))
-    for label, passed in recovery["recovery_checks"].items():
-        if not passed:
-            required.append(("Recovery", label + " — requires improvement or verification."))
-    for label, passed in recovery["security"].items():
-        if not passed:
-            required.append(("Security", f"Implement or verify {label.lower()}."))
-    if not required:
-        required.append(("Validation", "Benchmark the design and test recovery against the business requirements."))
     # Illustrative planning allowances in USD; not current market quotations.
     estimate = (
-        max(0, hosts - current_hosts) * host_cost
+        missing_hosts * host_cost
         + max(0, storage - current_storage) * 180
         + (6000 if current_network < network else 0)
         + (4500 + recovery["repository"] * 90 * (2 if r.offsite == "yes" else 1) if backup_needed and not backup else 0)
@@ -213,19 +187,28 @@ def assess(r: Requirements) -> dict:
                        configured_backup if r.project == "new" else backup)
     if r.industry != "general":
         scores["Industry fit"] = sector["score"]
-        required.extend(("Industry benchmark", name) for name, passed in sector["checks"].items() if not passed)
     weighting = normalized_weights(r, weighting)
     score = weighted_score(scores, weighting)
-    return {
+    result = {
         "benchmark": sector, "weights": weighting, "recovery": recovery, "storage_design": storage_design, "workload_storage": workload_storage, "configured_hosts": configured_hosts,
         "configured_gpu": configured_gpu, "configured_backup": configured_backup,
         "uplink_name": uplink_name, "proposed_network": proposed_network, "link_count": link_count,
         "network_switches": network_switches, "vm_capacity": vm_capacity, "active_hosts": active_hosts,
         "vm_base": vm_base, "vm_extra": vm_extra, "unplaced_vms": r.vms-distributed,
+        "equivalents": equivalents, "missing_hosts": missing_hosts, "installed_cores": installed_cores, "installed_ram": installed_ram,
         "host_cost": host_cost, "license_count": license_count, "cores": cores, "ram": ram, "gpu_nodes": gpu_nodes, "gpu_add": gpu_add, "gpus_per_node": gpus_per_node, "gpu_required_gb": gpu_required_gb, "hosts": hosts, "forecast": forecast, "storage": storage,
         "network": network, "score": score, "scores": scores,
-        "recommendations": required, "estimate": round(estimate),
+        "estimate": round(estimate),
         "backup_needed": backup_needed,
         "weight_memory_gb": round(r.parameters_b * 2, 1),
         "storage_type": {"dedicated": "Dedicated array", "nvme": "All-NVMe array", "hybrid": "Separate SSD/HDD tiers", "internal": "Server-local RAID"}[r.storage_arch],
     }
+    return result
+
+
+def assess(r: Requirements) -> dict:
+    from infraq.checklist import build_checklist
+    result = evaluate(r)
+    result["checklist"] = build_checklist(r, result, evaluate)
+    result["recommendations"] = [(item["category"], item["action"]) for item in result["checklist"]]
+    return result

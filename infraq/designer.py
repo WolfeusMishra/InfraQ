@@ -143,6 +143,9 @@ def apply(state, data):
             if not isfinite(capacity) or not 0 <= capacity <= 10000000:
                 raise ValueError("Usable storage must be between 0 and 10 million TB.")
             details["capacity_tb"] = capacity
+        if kind == "Server":
+            for key, maximum in (("cores", 1024), ("ram_gb", 65536)):
+                details[key] = number(data, key, 0, maximum) if key in data else 0
         if device:
             for link in state["links"]:
                 if device["id"] in (link["source"], link["target"]):
@@ -150,7 +153,8 @@ def apply(state, data):
                     issue = connection_issue(details, find(state["devices"], peer_id, "device"), link["interface"])
                     if issue:
                         raise ValueError(issue)
-            device.pop("capacity_tb", None)
+            for key in ("capacity_tb", "cores", "ram_gb"):
+                device.pop(key, None)
             device.update(details)
         else:
             state["devices"].append({"id": new_id(), **details})

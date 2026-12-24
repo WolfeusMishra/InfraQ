@@ -14,6 +14,7 @@ from infraq.storage import RAIDS, parse_drive_sizes
 
 from infraq.engine import Requirements, assess
 from infraq.layout import evaluate_layout
+from infraq.checklist import impact
 from infraq.benchmarks import INDUSTRIES, CATEGORIES
 from infraq.optimizer import budget_plan
 from infraq.forecast import monthly_history, train
@@ -25,6 +26,7 @@ from infraq.designer_view import CSRF, render_designer
 ROOT = Path(__file__).resolve().parent
 DESIGNS = DesignStore(ROOT / ".infraq" / "new-design.json", blank=True)
 LIMITS = {
+    "existing_cores": (0, 1024), "existing_ram_gb": (0, 65536),
     "vms": (1, 100000), "vcpu": (1, 256), "ram_gb": (1, 65536),
     "data_tb": (0, 10000000), "growth": (0, 10000), "hosts": (0, 100000),
     "storage_tb": (0, 10000000), "network_gbps": (0, 1600),
@@ -80,7 +82,7 @@ def parse_requirements(query):
         elif name == "usage":
             if params.get("usage", [""])[0]:
                 values[name] = decode_usage(params["usage"][0])
-        elif name == "weight_overrides":
+        elif name in ("weight_overrides", "added_hosts"):
             continue
         elif name in params:
             try:
@@ -138,7 +140,8 @@ def intake(r, error="", history="", telemetry=""):
     ai_fields += input_field("parameters_b", "Model parameters (billions)", r.parameters_b)
     ai_fields += input_field("gpus_per_node", "GPUs per cluster node", r.gpus_per_node)
     existing = "".join(input_field(n, label, getattr(r,n)) for n,label in [
-        ("hosts","Existing hosts"),("storage_tb","Existing usable storage (TB)"),
+        ("hosts","Existing hosts"), ("existing_cores","Physical cores per existing host"),
+        ("existing_ram_gb","RAM per existing host (GB)"),("storage_tb","Existing usable storage (TB)"),
         ("network_gbps","Existing network (Gbps)"),("existing_gpu_nodes","Existing GPU nodes"),
         ("existing_gpus_per_node","Existing GPUs per node"),("existing_gpu_memory","Existing GPU memory (GB per GPU)")])
     target = "".join(input_field(n,label,getattr(r,n)) for n,label in [
@@ -162,7 +165,7 @@ def intake(r, error="", history="", telemetry=""):
     network_fields = dropdown("uplink","Selected host uplink",r.uplink) + dropdown("redundant_network","Network redundancy",r.redundant_network) + dropdown("license_basis","License counting basis",r.license_basis)
     proposed_fields = input_field("planned_hosts","Proposed compute hosts",r.planned_hosts,"0 = automatic sizing") + input_field("planned_gpu_nodes","Proposed GPU nodes",r.planned_gpu_nodes,"0 = automatic sizing") + dropdown("planned_backup","Proposed backup",r.planned_backup)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Project intake</title><link rel="stylesheet" href="/style.css"><script src="/intake.js" defer></script></head><body>
-    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/handbook"><i>▤</i> Handbook</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.9 · Planning workspace</small></div></aside>
+    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/handbook"><i>▤</i> Handbook</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v1.0 · Planning workspace</small></div></aside>
     <main><header><div><div class="crumb">Workspace / Project intake</div><h1>Plan your infrastructure</h1><p>Tell us about the project and workload to calculate an appropriate architecture.</p></div></header>
     <form method="post" action="/forecast"><section class="panel"><h2>Project profile</h2><div class="form-grid">{profile}</div></section>
     <section class="panel form-panel"><details><summary>Customize scoring weights</summary><p>Use 0–100 relative points. Blank fields use profile defaults. Active weights are normalized to 100%. GPU applies to AI, budget fit to new builds and industry fit to sector profiles.</p><div class="form-grid">{weight_fields}</div></details></section>
@@ -184,7 +187,7 @@ def intake(r, error="", history="", telemetry=""):
     <section class="panel form-panel"><h2>Security controls</h2><p>Declare implemented or planned controls. Unverified controls should be marked unknown.</p><div class="form-grid">{security_fields}</div></section>
     <section class="panel form-panel"><h2>Networking &amp; virtualization licensing</h2><div class="form-grid">{network_fields}</div></section>
     <section id="proposed-inputs" class="panel form-panel"><h2>Proposed configuration</h2><p>Automatic targets can be overridden to evaluate design trade-offs.</p><div class="form-grid">{proposed_fields}</div></section>
-    <section id="existing-inputs" class="panel form-panel"><h2>Existing infrastructure</h2><div class="form-grid">{existing}<label>Backup system<select name="backup"><option value="0">Absent</option><option value="1" {"selected" if r.backup else ""}>Present</option></select></label></div></section>
+    <section id="existing-inputs" class="panel form-panel"><h2>Existing infrastructure</h2><p>Enter a common hardware profile for the existing fleet. Zero cores or RAM uses the recommended profile for that value.</p><div class="form-grid">{existing}<label>Backup system<select name="backup"><option value="0">Absent</option><option value="1" {"selected" if r.backup else ""}>Present</option></select></label></div></section>
     <p class="note">Without usage history, growth defaults to 10% over 12 months. Exchange rates use the <a class="mint" href="{FX_SOURCE}">ECB reference snapshot</a> dated {FX_DATE}. Equipment costs are illustrative.</p>{f'<p class="error">{escape(error)}</p>' if error else ""}
     <button class="button" type="submit" style="margin-top:20px">Calculate assessment →</button></form><footer>InfraQ · Developed by Wolfeus LakeHouse</footer></main></body></html>"""
 
@@ -261,14 +264,18 @@ def render(r, error="", query=""):
     currency_summary = " · ".join(c + " " + money(a["estimate"], c) for c in CURRENCIES)
     rating = "Excellent" if score >= 90 else "Good" if score >= 70 else "Needs improvement" if score >= 50 else "High risk"
     metrics = [
-        ("Physical hosts", str(a["configured_hosts"] if is_new else a["hosts"]), "New build · N+1 target" if is_new else f"{r.hosts} existing · N+1 target"),
+        ("Physical hosts", str(a["configured_hosts"] if is_new else a["hosts"]), "New build · N+1 target" if is_new else f"{r.hosts} existing · {a['equivalents']:.2f} reference hosts"),
         ("Usable storage", f'{a["storage_design"]["selected"]["usable"]:g} TB', f'{a["storage"]:,} TB target · {a["forecast"]:g} TB forecast'),
         ("Network target", f'{a["network"]} GbE', "Per host uplink planning"),
         ("Estimated build" if is_new else "Estimated upgrades", money(a["estimate"], r.currency), f"Illustrative {r.currency} allowance"),
     ]
     cards = "".join(f'<article class="metric"><span>{title}</span><strong>{value}</strong><small>{note}</small></article>' for title, value, note in metrics)
     bars = "".join(f'<div class="bar-row"><span>{name} · {a["weights"][name]*100:.1f}%</span><div class="track"><div style="width:{value}%;background:{"#3ab895" if value >= 85 else "#e2ae62"}"></div></div><b>{value}</b></div>' for name, value in a["scores"].items())
-    tasks = "".join(f'<li><div class="task-icon">{index:02}</div><div><b>{category}</b><p>{description}</p></div></li>' for index, (category, description) in enumerate(a["recommendations"], 1))
+    tasks = "".join(
+        f'<li><div class="task-icon">{index:02}</div><div><b>{escape(item["category"])}</b>'
+        f'<p>{escape(item["current"])} → {escape(item["target"])}</p><p>{escape(item["action"])}</p>'
+        f'<strong class="mint">{escape(impact(item, r.currency))}</strong></div></li>'
+        for index, item in enumerate(a["checklist"], 1)) or "<li>All assessed targets met.</li>"
     budget_pct = min(100, round(a["estimate"] / max(usd_budget, 1) * 100))
     budget_note = "Within planning budget" if a["estimate"] <= usd_budget else "Exceeds planning budget"
     plan = a["storage_design"]
@@ -298,14 +305,14 @@ def render(r, error="", query=""):
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Infrastructure assessment</title><link rel="stylesheet" href="/style.css"></head>
 <body><aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div>
-<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#benchmarks"><i>◈</i> Benchmarks &amp; budget</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/handbook"><i>▤</i> Handbook</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.9 · Design workspace</small></div></aside>
+<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#benchmarks"><i>◈</i> Benchmarks &amp; budget</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/handbook"><i>▤</i> Handbook</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v1.0 · Design workspace</small></div></aside>
 <main><header><div><div class="crumb">Workspace / Infrastructure assessment</div><h1>Infrastructure overview</h1><p>Plan, evaluate and improve your data centre.</p></div><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements ↗</a>{report_link}{designer_link}</header>
 <div class="project" id="overview"><div><small>ASSESSMENT WORKSPACE</small><h2>{escape(CHOICES["project"][r.project])}</h2><p>{escape(WORKLOADS[r.workload])} · {r.floors} floor(s) · {r.vms} virtual machines · {r.data_tb:g} TB current data</p></div><div class="pill"><span class="status-dot"></span> Preliminary assessment</div></div>
 <div class="metrics">{cards}</div>
 <div class="grid" id="assessment"><section class="panel scoring"><div class="sectionhead"><div><h2>InfraQ score</h2><p>Readiness against the planning target</p></div><span class="tag">{rating}</span></div><div class="scorebox"><div class="ring" style="--score:{score}%"><div><strong>{score_label}</strong><small>/ 100</small></div></div><div><h3>{rating}</h3><p>{"Proposed configuration scored against workload targets, RAID suitability, redundancy, budget, recovery and security. Physical validation remains pending." if is_new else "Workload-specific capacity, redundancy and protection criteria."}</p></div></div><div class="bars">{bars}</div></section>
 <section class="panel" id="architecture"><div class="sectionhead"><div><h2>Recommended architecture</h2><p>Logical connectivity · preliminary topology</p></div><span class="tag neutral">Target</span></div><div class="topology"><div class="node main-node"><b>Redundant core switches</b><small>Network fabric</small></div><div class="connector">{a["network"]} GbE</div><div class="node compute"><b>{a["configured_hosts"] if is_new else a["hosts"]} × compute hosts</b><small>{a["cores"]} cores · {a["ram"]} GB RAM each</small></div><div class="connector">Storage / backup network</div><div class="branches"><div class="node"><b>{selected["usable"]:g} TB usable</b><small>{a["storage_type"]}</small></div><div class="node"><b>{"Backup repository" if a["backup_needed"] else "No data declared"}</b><small>Isolated recovery tier</small></div></div></div><p class="note">GPU target: {a["gpu_nodes"]} node(s) · proposed {a["configured_gpu"]}, {a["gpus_per_node"]} GPU(s) per node · {a["gpu_required_gb"]} GB preliminary model memory. Validate interfaces and selected hardware.</p></section></div>
-{usage_panel}{prediction}{insights}{storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>Upgrade checklist</h2><p>Actions to close the capacity and protection gaps</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
-<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.9</span></footer></main></body></html>"""
+{usage_panel}{prediction}{insights}{storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>{"Design checklist" if is_new else "Upgrade checklist"}</h2><p>Current → target. Costs and score changes are estimated independently for each action.</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
+<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v1.0</span></footer></main></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):

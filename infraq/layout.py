@@ -1,7 +1,9 @@
 """Evaluate the saved physical layout against one workload assessment."""
 from collections import Counter, defaultdict
 from infraq.catalog import CURRENCIES
-from infraq.engine import assess
+from infraq.engine import assess, evaluate
+from infraq.checklist import build_checklist
+from math import ceil
 from infraq.recovery import protection
 from infraq.benchmarks import benchmark, weighted_score
 
@@ -37,9 +39,15 @@ def evaluate_layout(r, state):
         storage = min(storage, target["storage_design"]["selected"]["usable"])
     required = target["storage"]
     host_count = len(hosts)
+    equivalents = 0
+    for host in hosts:
+        cores = host.get("cores") or target["cores"]
+        ram = host.get("ram_gb") or target["ram"]
+        equivalents += min(1, cores / target["cores"], ram / target["ram"],
+                           int(.75 * ram / r.ram_gb) / max(1, target["vm_capacity"]))
     scores = dict(target["scores"])
-    scores["Compute"] = min(100, round(100 * host_count / target["hosts"])) if target["vm_capacity"] else 0
-    scores["Host resilience"] = 100 if host_count >= target["hosts"] else 40 if host_count > 1 else 0
+    scores["Compute"] = min(100, round(100 * equivalents / target["hosts"])) if target["vm_capacity"] else 0
+    scores["Host resilience"] = 100 if equivalents >= target["hosts"] and target["vm_capacity"] else 40 if host_count > 1 else 0
     scores["Networking"] = round(100 * network)
     scores["Storage"] = round(min(1, storage / required) * target["storage_design"]["suitability"]) if required else 100
     scores["Data protection"] = 100 if backup else 0
@@ -61,29 +69,11 @@ def evaluate_layout(r, state):
     if r.industry != "general":
         scores["Industry fit"] = sector["score"]
     score = weighted_score(scores, weights)
-    gaps = []
-    if len(state["floors"]) != r.floors:
-        gaps.append(("Floors", f"Review {len(state['floors'])} configured floors against the requested {r.floors}."))
-    if host_count < target["hosts"]:
-        gaps.append(("Compute", f"Add {target['hosts'] - host_count} compute hosts for N+1 capacity."))
-    if not target["vm_capacity"]:
-        gaps.append(("Compute", "Select a larger host profile for the requested VM size."))
-    if gpu < target["gpu_nodes"]:
-        gaps.append(("GPU", f"Add {target['gpu_nodes'] - gpu} GPU nodes."))
-    if storage < required:
-        gaps.append(("Storage", f"Declare or add {required - storage:g} TB usable capacity on {'servers' if internal else 'storage arrays'}."))
-    if switches < 2 or network < 1:
-        gaps.append(("Network", f"Connect each server to two distinct switches at {target['network']} GbE or faster."))
-    if not backup:
-        gaps.append(("Backup", "Connect a backup appliance to a network switch."))
-    if scores["Budget fit"] < 100:
-        gaps.append(("Budget", "Review the layout cost against the available budget."))
-    gaps.extend((category, action) for category, action in target["recommendations"]
-                if category in ("Security", "Recovery", "RAID", "Internal storage"))
-    if r.industry != "general":
-        gaps.extend(("Industry benchmark", name) for name, passed in sector["checks"].items() if not passed)
-    if not gaps:
-        gaps.append(("Validation", "Test failover, throughput and recovery against the workload objectives."))
-    return dict(benchmark=sector, score=score, scores=scores, estimate=round(estimate), recommendations=gaps,
-                counts=counts, storage=storage, hosts=host_count, gpu=gpu, backup=backup,
-                weights=weights, target=target, state=state)
+    result = dict(benchmark=sector, score=score, scores=scores, estimate=round(estimate),
+                  counts=counts, storage=storage, hosts=host_count, gpu=gpu, backup=backup,
+                  minimum_speed=minimum_speed, equivalents=equivalents,
+                  missing_hosts=max(0, ceil(target["hosts"] - equivalents - 1e-9)),
+                  weights=weights, target=target, state=state)
+    result["checklist"] = build_checklist(r, target, evaluate, layout=result)
+    result["recommendations"] = [(item["category"], item["action"]) for item in result["checklist"]]
+    return result

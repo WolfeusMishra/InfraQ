@@ -2,6 +2,7 @@
 
 from html import escape
 from infraq.catalog import money
+from infraq.checklist import impact
 from urllib.parse import urlencode
 from secrets import token_urlsafe
 
@@ -84,9 +85,9 @@ def render_designer(state, floor_id="", rack_id="", error="", target=None):
         details = f'<h3>Configure rack</h3>{form("edit_rack", field("name", "Rack name", rack["name"]) + field("units", "Height (U)", rack["units"], "number", "min=6 max=52") + select("destination", [(f["id"], f["name"]) for f in floors], fid, "Move to floor") + position(rack["x"], rack["y"]), fid, rid, button="Save rack")}'
         if not rack_devices:
             details += form("delete_rack", "", fid, rid, button="Delete empty rack")
-        details += '<h3>Install equipment</h3>' + form("add_device", field("name", "Device name", "New server") + field("capacity_tb", "Usable TB (server or array)", 0, "number", "min=0 step=any") + select("type", type_options, "Server", "Equipment type") + field("u", "Starting rack unit", first_free, "number", "min=1 max=52") + field("units", "Device height (U)", 2, "number", "min=1 max=52"), fid, rid, button="Install device")
+        details += '<h3>Install equipment</h3>' + form("add_device", field("name", "Device name", "New server") + field("cores", "Server cores (0 = profile)", 0, "number", "min=0 max=1024") + field("ram_gb", "Server RAM GB (0 = profile)", 0, "number", "min=0 max=65536") + field("capacity_tb", "Usable TB (server or array)", 0, "number", "min=0 step=any") + select("type", type_options, "Server", "Equipment type") + field("u", "Starting rack unit", first_free, "number", "min=1 max=52") + field("units", "Device height (U)", 2, "number", "min=1 max=52"), fid, rid, button="Install device")
         for d in rack_devices:
-            details += f'<details id="device-{d["id"]}"><summary>{e(d["name"])} · {d["u"]}U</summary>' + form("edit_device", field("name", "Device name", d["name"]) + field("capacity_tb", "Usable TB (server or array)", d.get("capacity_tb", 0), "number", "min=0 step=any") + select("type", type_options, d["type"], "Equipment type") + select("destination", rack_options, rid, "Rack") + field("u", "Starting rack unit", d["u"], "number", "min=1 max=52") + field("units", "Device height (U)", d["units"], "number", "min=1 max=52"), fid, rid, hidden(device=d["id"]), "Save device") + form("delete_device", "", fid, rid, hidden(device=d["id"]), "Remove device & connections") + '</details>'
+            details += f'<details id="device-{d["id"]}"><summary>{e(d["name"])} · {d["u"]}U</summary>' + form("edit_device", field("name", "Device name", d["name"]) + field("cores", "Server cores (0 = profile)", d.get("cores", 0), "number", "min=0 max=1024") + field("ram_gb", "Server RAM GB (0 = profile)", d.get("ram_gb", 0), "number", "min=0 max=65536") + field("capacity_tb", "Usable TB (server or array)", d.get("capacity_tb", 0), "number", "min=0 step=any") + select("type", type_options, d["type"], "Equipment type") + select("destination", rack_options, rid, "Rack") + field("u", "Starting rack unit", d["u"], "number", "min=1 max=52") + field("units", "Device height (U)", d["units"], "number", "min=1 max=52"), fid, rid, hidden(device=d["id"]), "Save device") + form("delete_device", "", fid, rid, hidden(device=d["id"]), "Remove device & connections") + '</details>'
     device_names = {d["id"]: d["name"] for d in devices}
     device_options = [(d["id"], f'{d["name"]} · {next(r["name"] for r in racks if r["id"] == d["rack"])}') for d in devices]
     iface_options = [(i,i) for i in INTERFACES]
@@ -100,7 +101,9 @@ def render_designer(state, floor_id="", rack_id="", error="", target=None):
     target_panel = ""
     if target:
         plan = target["target"]
-        actions = "".join(f'<li><b>{e(category)}</b> · {e(action)}</li>' for category, action in target["recommendations"])
+        actions = "".join(
+            f'<li><b>{e(item["category"])}</b> · {e(item["current"])} → {e(item["target"])}<p>{e(item["action"])} · {e(impact(item, target["currency"]))}</p></li>'
+            for item in target["checklist"]) or "<li>All assessed targets met.</li>"
         components = "".join(f'<span>{e(key)} {value}/100 · {target["weights"][key]*100:.1f}%</span>' for key, value in target["scores"].items())
         target_panel = f"""
         <section class="panel" style="margin-bottom:16px">
@@ -113,11 +116,11 @@ def render_designer(state, floor_id="", rack_id="", error="", target=None):
           <a class="mint" href="/assessment?{e(target["query"])}">View workload plan ↗</a>
         </section>"""
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Data centre designer</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/designer.css"><script src="/designer.js" defer></script></head><body>
-<aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a href="/"><i>◈</i> Overview</a><a class="active" href="/designer"><i>⊞</i> Designer</a><a href="/handbook"><i>▤</i> Handbook</a><a href="#connections"><i>⌘</i> Connections</a><a href="/#assessment"><i>▤</i> Assessment</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.9 · Design workspace</small></div></aside>
+<aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a href="/"><i>◈</i> Overview</a><a class="active" href="/designer"><i>⊞</i> Designer</a><a href="/handbook"><i>▤</i> Handbook</a><a href="#connections"><i>⌘</i> Connections</a><a href="/#assessment"><i>▤</i> Assessment</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v1.0 · Design workspace</small></div></aside>
 <main class="design-main"><header><div><div class="crumb">Workspace / Data centre designer</div><h1>Data centre designer</h1><p>Arrange floors, racks and equipment. Connect devices across your site.</p></div><span class="pill"><span class="status-dot"></span> Saved locally</span></header>
 <div class="design-summary"><div><small>Floors</small><b>{len(floors)}</b></div><div><small>Racks</small><b>{len(racks)}</b></div><div><small>Devices</small><b>{len(devices)}</b></div><div><small>Connections</small><b>{len(links)}</b></div></div>
 {f'<div class="panel error" role="alert">{e(error)}</div>' if error else ''}
 {target_panel}<div class="design-columns"><section class="panel floor-plan"><div class="sectionhead"><div><h2>Floor plan</h2><p>Select a rack, or drag it to an empty grid position.</p></div><span class="tag neutral">4 × 3 grid</span></div><div class="floor-tabs">{floor_tabs}</div><div class="floor-grid">{"".join(cells)}</div><div class="plan-controls"><details><summary>Manage floors</summary>{floor_tools}</details><details open><summary>Add rack to {e(floor["name"])}</summary>{add_rack}</details></div><form id="drag-form" action="/designer" method="post">{hidden(action="move_rack",floor=fid,rack="", x="",y="")}</form></section>
 <section class="panel elevation"><h2>Rack elevation</h2><p>Front view · Select equipment to edit</p>{rack_view}</section><section class="panel inspector"><h2>Equipment inspector</h2><p>Configure the selected rack and its devices.</p>{details}</section></div>
 <section class="panel connections" id="connections"><div class="sectionhead"><div><h2>Device connectivity</h2><p>Link equipment across any floor. Generic interface compatibility is checked; port counts and distances still require validation.</p></div><span class="tag neutral">{len(links)} links</span></div>{connection_list}<h3>New connection</h3>{connection_form}</section>
-<footer>InfraQ · Developed by Wolfeus LakeHouse <span>Visual design prototype · v0.9</span></footer></main></body></html>'''
+<footer>InfraQ · Developed by Wolfeus LakeHouse <span>Visual design prototype · v1.0</span></footer></main></body></html>'''

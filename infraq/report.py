@@ -2,6 +2,7 @@
 from textwrap import wrap
 
 from infraq.optimizer import budget_plan
+from infraq.checklist import impact
 from infraq.workload import LABELS
 from infraq.catalog import WORKLOADS, DRIVE_CATALOG, money, FX_DATE
 
@@ -20,7 +21,7 @@ class Report:
     def new_page(self):
         self.pages.append(["0.07 0.15 0.23 rg 0 784 595 58 re f"])
         self.text(34, 807, "InfraQ    /    Infrastructure assessment", 17, True, "1 1 1")
-        self.text(400, 810, "Wolfeus LakeHouse     v0.9", 10, True, "1 1 1")
+        self.text(400, 810, "Wolfeus LakeHouse     v1.0", 10, True, "1 1 1")
         self.text(34, 25, "Planning estimates    /    Hardware and recovery require validation", 9)
         self.text(505, 25, f"Page {len(self.pages)}", 9)
         self.pages[-1].append("0.10 0.71 0.62 rg 0 780 595 4 re f")
@@ -188,8 +189,14 @@ def report_pdf(r, plan, layout=None):
     doc.line(f"Planned license units {plan['license_count']} per {r.license_basis}. Generic counting basis.")
     doc.line(f"RTO {r.rto:g} h, RPO {r.rpo:g} h, repository target {plan['recovery']['repository']:g} TB. Transfer estimate {plan['recovery']['restore_hours']:g} h.")
     doc.heading("Action checklist")
-    for category, action in result["recommendations"]:
-        doc.line(f"[ ] {category} - {action}")
+    doc.line("Current to target / independent estimates per action")
+    if not result["checklist"]:
+        doc.line("All assessed targets met.")
+    for item in result["checklist"]:
+        doc.space(65)
+        doc.line(f"[ ] {item['category']} / {impact(item, r.currency)}")
+        doc.line(f"{item['current']} -> {item['target']}")
+        doc.line(item["action"])
     if layout:
         state = layout["state"]
         doc.heading("Saved equipment inventory")

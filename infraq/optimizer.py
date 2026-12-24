@@ -3,7 +3,7 @@ from dataclasses import replace
 from itertools import product
 
 from infraq.catalog import CURRENCIES
-from infraq.engine import assess
+from infraq.engine import evaluate as assess
 
 
 def budget_plan(r, baseline):
@@ -39,7 +39,7 @@ def budget_plan(r, baseline):
     # the option to spend nothing. Re-score each combination with the same weights.
     parts = []
     host_price = baseline["host_cost"]
-    missing = baseline["hosts"] - r.hosts
+    missing = baseline["missing_hosts"]
 
     gap = baseline["storage"] - r.storage_tb
     if gap > 0:
@@ -67,7 +67,7 @@ def budget_plan(r, baseline):
         # Host coverage grows monotonically. Also check the first redundant
         # pair and the smallest count that earns the same rounded score.
         def projected(count):
-            return assess(replace(r, hosts=r.hosts + count, **changes))["score"]
+            return assess(replace(r, added_hosts=r.added_hosts + count, **changes))["score"]
 
         score = projected(affordable)
         if score <= best["score"] and (score != best["score"] or cost >= best["cost"]):

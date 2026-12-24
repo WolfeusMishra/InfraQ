@@ -2,7 +2,7 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.7 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.8 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Open InfraQ
 
@@ -12,7 +12,7 @@ Select a project type and workload to start an assessment. Brand-new projects ca
 
 ## Engineering assumptions
 
-The initial Wolfeus Lakehouse AI package uses deterministic engineering rules. It assumes 32 cores and 256 GB RAM per physical host, 3:1 vCPU overcommit, 75% target utilization and one spare host. The default 110% data increase is applied once over the planning period. Usable storage is sized at 80% utilization. Network and backup recommendations are preliminary. AI model memory currently estimates only FP16 weight storage. Costs are illustrative USD planning allowances. RTO/RPO are customer objectives and require recovery testing.
+The initial Wolfeus Lakehouse AI package uses deterministic engineering rules. It assumes 32 cores and 256 GB RAM per physical host, 3:1 vCPU overcommit, 75% target utilization and one spare host. The default 10% data increase is applied once over 12 months. Usable storage is sized at 80% utilization. Network and backup recommendations are preliminary. AI model memory currently estimates only FP16 weight storage. Costs are illustrative USD planning allowances. RTO/RPO are customer objectives and require recovery testing.
 
 The current score covers compute, storage, network, host resilience and backup presence. It is not a certified standard or validated SLA.
 
@@ -25,6 +25,8 @@ The current score covers compute, storage, network, host resilience and backup p
 - v0.6: saved-layout scoring, cost estimates, PDF reports and bill of materials
 
 - v0.7: industry benchmarks, editable scoring weights and budget-constrained recommendations
+
+- v0.8: storage capacity forecasting with chronological validation and a 10% default
 
 ## Architecture
 
@@ -66,3 +68,13 @@ The designer PDF includes the physical inventory, floor diagrams, rack elevation
 Industry profiles are illustrative planning assumptions, not compliance standards. Each compares full restore time, backup frequency, uplink speed, offsite and isolated backup, and declared security controls. General business is a reference comparison. Sector profiles also raise the network target where applicable and emphasize two priority categories. Blank scoring fields retain profile defaults. Enter relative points from 0 to 100. Active weights are normalized and shared by the assessment, designer and PDF.
 
 Existing upgrades compare combinations of complete storage, network, backup and GPU packages with affordable compute-host counts. The highest rounded score wins, with lower spend breaking ties. New builds compare workload-sized configurations that retain capacity minimums and include redundancy and backup. Costs exclude vendor licensing and security implementation fees. A high score never certifies recovery or regulatory compliance.
+
+## v0.8 Wolfeus Lakehouse AI
+
+Paste 36–240 consecutive monthly snapshots of used storage as YYYY-MM,used_tb under the forecast section. The latest reading replaces current usage. InfraQ fits an ordinary least-squares trend on the most recent 12 observations and projects 12 months ahead. The slope is anchored to the last reading and floored at zero. The model is refitted for each historical forecast using only data available at that point. Up to 12 rolling origins compare mean absolute percentage error with fixed 10% growth. The model must outperform the baseline to be selected. Raw readings are submitted in a POST body and discarded after calculation. Without history, the user can override the 10% default.
+
+### Data selection and evaluation
+
+The preferred dataset is the customer's own monthly used capacity for a consistent pool. The [WLCG storage accounting reports](https://wlcg.web.cern.ch/collaboration/reporting/accounting) are a potential second source for site-level disk and tape comparisons. The [MIT Supercloud dataset](https://github.com/MIT-AI-Accelerator/MIT-Supercloud-Dataset) provides CPU, GPU and I/O traces for later workload research. I/O activity alone cannot establish occupied storage.
+
+The repository includes annual retained file volumes from [Wikimedia Commons, CC0](https://commons.wikimedia.org/wiki/Data:Files_and_data_on_Wikimedia_Commons_per_year.tab), retrieved from the 5 December 2026 table. The incomplete 2026 row is excluded. Cumulative retained bytes are a logical archive proxy, reconstructed from a later snapshot, so deletion history and physical replication are absent. Run `python3 -m infraq.benchmark_forecast` to evaluate the same regression with five annual observations per fit and one-year holdouts. This benchmark does not supply customer model coefficients.

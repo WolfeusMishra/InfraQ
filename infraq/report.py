@@ -19,7 +19,7 @@ class Report:
     def new_page(self):
         self.pages.append(["0.07 0.15 0.23 rg 0 784 595 58 re f"])
         self.text(34, 807, "InfraQ    /    Infrastructure assessment", 17, True, "1 1 1")
-        self.text(400, 810, "Wolfeus LakeHouse     v0.7", 10, True, "1 1 1")
+        self.text(400, 810, "Wolfeus LakeHouse     v0.8", 10, True, "1 1 1")
         self.text(34, 25, "Planning estimates    /    Hardware and recovery require validation", 9)
         self.text(505, 25, f"Page {len(self.pages)}", 9)
         self.y = 758

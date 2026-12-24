@@ -5,6 +5,7 @@ from math import ceil
 from infraq.catalog import PROFILES, CURRENCIES
 from infraq.storage import architecture_plan
 from infraq.recovery import protection
+from infraq.forecast import DEFAULT_GROWTH
 from infraq.benchmarks import INDUSTRIES, benchmark, normalized_weights, weighted_score
 
 
@@ -14,7 +15,7 @@ class Requirements:
     vcpu: int = 4
     ram_gb: int = 16
     data_tb: float = 40.0
-    growth: float = 110.0
+    growth: float = DEFAULT_GROWTH
     hosts: int = 3
     storage_tb: float = 80.0
     network_gbps: int = 10

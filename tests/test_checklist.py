@@ -48,6 +48,12 @@ class ChecklistTests(unittest.TestCase):
         self.assertIn("£", render(r))
         self.assertIsNone(next(i["cost"] for i in a["checklist"] if i["category"] == "Security"))
 
+    def test_backup_dependencies(self):
+        result = assess(Requirements(backup=False))
+        items = {item["category"]: item for item in result["checklist"]}
+        self.assertEqual(items["Recovery"]["dependency"], "Requires backup first")
+        self.assertIsNone(items["Restore testing"]["delta"])
+
     def test_profile_fallback_and_input_bounds(self):
         self.assertEqual(assess(parse_requirements(""))["installed_cores"], 32)
         with self.assertRaises(ValueError):

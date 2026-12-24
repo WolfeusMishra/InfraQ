@@ -2,7 +2,7 @@
 from dataclasses import replace
 from math import ceil
 
-from infraq.benchmarks import INDUSTRIES, benchmark, weighted_score
+from infraq.benchmarks import INDUSTRIES, weighted_score
 from infraq.catalog import CURRENCIES, money
 from infraq.recovery import protection
 
@@ -48,12 +48,12 @@ def build_checklist(r, plan, evaluate, layout=None):
         if missing:
             actual = f"{hosts} hosts"
             if not new:
-                actual += f" × {plan['installed_cores']} cores / {plan['installed_ram']} GB"
+                actual += f" × {plan['installed_cores']} cores / {plan['installed_ram']} GB · {plan['equivalents']:.2f} reference hosts"
                 if not r.existing_cores or not r.existing_ram_gb:
                     actual += " (profile assumed for missing specifications)"
             if layout:
                 actual += f" · {layout['equivalents']:.2f} reference hosts"
-            add("Compute", actual, f"{plan['hosts']} hosts × {spec} including spare",
+            add("Compute", actual, f"{plan['hosts']} reference hosts × {spec} including spare",
                 f"Add {missing} hosts with {spec} each.", missing * plan["host_cost"],
                 None if layout else {"planned_hosts": plan["hosts"]} if new else {"added_hosts": r.added_hosts + missing},
                 {"Compute": 100, "Host resilience": 100} if layout else None)
@@ -122,6 +122,11 @@ def build_checklist(r, plan, evaluate, layout=None):
         add("Security", f"{5-len(missing)}/5 controls", "5/5 controls", "Implement or verify " + ", ".join(missing) + ".",
             changes={key: "yes" for key in ("mfa", "segmentation", "encryption", "logging", "patching")} if not layout else None,
             revised={"Security controls": 100} if layout else None)
+    if not backup:
+        for item in items:
+            if item["category"] in ("Recovery", "Backup isolation", "Restore testing"):
+                item["delta"] = None
+                item["dependency"] = "Requires backup first"
     if current["estimate"] * CURRENCIES[r.currency][1] > r.budget:
         add("Budget", money(current["estimate"], r.currency), f"{r.currency} {r.budget:,.0f}",
             "Review the budget options and select an affordable configuration.")
@@ -131,4 +136,4 @@ def build_checklist(r, plan, evaluate, layout=None):
 def impact(item, currency):
     cost = money(item["cost"], currency) if item["cost"] is not None else "Quote required"
     change = f"{item['delta']:+d} points" if item["delta"] is not None else "Reassess after verification"
-    return f"{cost} · {change}"
+    return f"{cost} · {item.get('dependency', change)}"

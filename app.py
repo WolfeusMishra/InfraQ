@@ -13,6 +13,8 @@ from infraq.catalog import CURRENCIES, WORKLOADS, GPU_MEMORY, money, FX_DATE, FX
 from infraq.storage import RAIDS, parse_drive_sizes
 
 from infraq.engine import Requirements, assess
+from infraq.layout import evaluate_layout
+from infraq.report import report_pdf
 from infraq.designer import DesignStore
 from infraq.designer_view import CSRF, render_designer
 
@@ -130,7 +132,7 @@ def intake(r, error=""):
     network_fields = dropdown("uplink","Selected host uplink",r.uplink) + dropdown("redundant_network","Network redundancy",r.redundant_network) + dropdown("license_basis","License counting basis",r.license_basis)
     proposed_fields = input_field("planned_hosts","Proposed compute hosts",r.planned_hosts,"0 = automatic sizing") + input_field("planned_gpu_nodes","Proposed GPU nodes",r.planned_gpu_nodes,"0 = automatic sizing") + dropdown("planned_backup","Proposed backup",r.planned_backup)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Project intake</title><link rel="stylesheet" href="/style.css"><script src="/intake.js" defer></script></head><body>
-    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.5 · Planning workspace</small></div></aside>
+    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.6 · Planning workspace</small></div></aside>
     <main><header><div><div class="crumb">Workspace / Project intake</div><h1>Plan your infrastructure</h1><p>Tell us about the project and workload to calculate an appropriate architecture.</p></div></header>
     <form method="get" action="/assessment"><section class="panel"><h2>Project profile</h2><div class="form-grid">{profile}</div></section>
     <section id="ai-inputs" class="panel form-panel"><h2>AI &amp; GPU requirements</h2><p>Preliminary model sizing and GPU topology.</p><div class="form-grid">{ai_fields}</div></section>
@@ -150,9 +152,9 @@ def render(r, error="", query=""):
     a = assess(r)
     score = a["score"]
     is_new = r.project == "new"
-    score = score if score is not None else 0
     usd_budget = r.budget / CURRENCIES[r.currency][1]
     designer_link = f'<a class="button" href="/designer?floors={r.floors}">Open new-build designer →</a>' if is_new else ""
+    report_link = f'<a class="button secondary" href="/report.pdf?{escape(query, quote=True)}">Download PDF</a>'
     score_label = str(score)
     currency_summary = " · ".join(c + " " + money(a["estimate"], c) for c in CURRENCIES)
     rating = "Excellent" if score >= 90 else "Good" if score >= 70 else "Needs improvement" if score >= 50 else "High risk"
@@ -194,14 +196,14 @@ def render(r, error="", query=""):
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Infrastructure assessment</title><link rel="stylesheet" href="/style.css"></head>
 <body><aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div>
-<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.5 · Design workspace</small></div></aside>
-<main><header><div><div class="crumb">Workspace / Infrastructure assessment</div><h1>Infrastructure overview</h1><p>Plan, evaluate and improve your data centre.</p></div><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements ↗</a>{designer_link}</header>
+<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.6 · Design workspace</small></div></aside>
+<main><header><div><div class="crumb">Workspace / Infrastructure assessment</div><h1>Infrastructure overview</h1><p>Plan, evaluate and improve your data centre.</p></div><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements ↗</a>{report_link}{designer_link}</header>
 <div class="project" id="overview"><div><small>ASSESSMENT WORKSPACE</small><h2>{escape(CHOICES["project"][r.project])}</h2><p>{escape(WORKLOADS[r.workload])} · {r.floors} floor(s) · {r.vms} virtual machines · {r.data_tb:g} TB current data</p></div><div class="pill"><span class="status-dot"></span> Preliminary assessment</div></div>
 <div class="metrics">{cards}</div>
 <div class="grid" id="assessment"><section class="panel scoring"><div class="sectionhead"><div><h2>InfraQ score</h2><p>Readiness against the planning target</p></div><span class="tag">{rating}</span></div><div class="scorebox"><div class="ring" style="--score:{score}%"><div><strong>{score_label}</strong><small>/ 100</small></div></div><div><h3>{rating}</h3><p>{"Proposed configuration scored against workload targets, RAID suitability, redundancy, budget, recovery and security. Physical validation remains pending." if is_new else "Workload-specific capacity, redundancy and protection criteria."}</p></div></div><div class="bars">{bars}</div></section>
 <section class="panel" id="architecture"><div class="sectionhead"><div><h2>Recommended architecture</h2><p>Logical connectivity · preliminary topology</p></div><span class="tag neutral">Target</span></div><div class="topology"><div class="node main-node"><b>Redundant core switches</b><small>Network fabric</small></div><div class="connector">{a["network"]} GbE</div><div class="node compute"><b>{a["configured_hosts"] if is_new else a["hosts"]} × compute hosts</b><small>{a["cores"]} cores · {a["ram"]} GB RAM each</small></div><div class="connector">Storage / backup network</div><div class="branches"><div class="node"><b>{selected["usable"]:g} TB usable</b><small>{a["storage_type"]}</small></div><div class="node"><b>{"Backup repository" if a["backup_needed"] else "No data declared"}</b><small>Isolated recovery tier</small></div></div></div><p class="note">GPU target: {a["gpu_nodes"]} node(s) · proposed {a["configured_gpu"]}, {a["gpus_per_node"]} GPU(s) per node · {a["gpu_required_gb"]} GB preliminary model memory. Validate interfaces and selected hardware.</p></section></div>
 {storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>Upgrade checklist</h2><p>Actions to close the capacity and protection gaps</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
-<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.5</span></footer></main></body></html>"""
+<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.6</span></footer></main></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -220,8 +222,21 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 floors = 1
             state = DESIGNS.read(floors)
-            page = render_designer(state, params.get("floor", [""])[0], params.get("rack", [""])[0], target=self.design_target())
+            page = render_designer(state, params.get("floor", [""])[0], params.get("rack", [""])[0], target=self.design_target(state))
             self.reply(page.encode(), "text/html; charset=utf-8")
+        elif url.path == "/report.pdf":
+            try:
+                r = parse_requirements(url.query)
+                layout = None
+                if "layout" in parse_qs(url.query):
+                    if r.project != "new" or not self.new_project():
+                        self.send_error(403)
+                        return
+                    layout = evaluate_layout(r, DESIGNS.read(r.floors))
+                plan = layout["target"] if layout else assess(r)
+                self.reply(report_pdf(r, plan, layout), "application/pdf")
+            except ValueError as error:
+                self.send_error(400, str(error))
         elif url.path in ("/", "/assessment"):
             try:
                 r = parse_requirements(url.query)
@@ -239,11 +254,14 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def design_target(self):
+    def design_target(self, state):
         cookies = SimpleCookie(self.headers.get("Cookie", ""))
         try:
             query = base64.urlsafe_b64decode(cookies["infraq_profile"].value).decode()
-            return {**assess(parse_requirements(query)), "query": query}
+            r = parse_requirements(query)
+            if r.project != "new":
+                return None
+            return {**evaluate_layout(r, state), "query": query, "currency": r.currency}
         except (KeyError, ValueError, UnicodeDecodeError):
             return None
 
@@ -284,7 +302,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             _, floor, rack = DESIGNS.change(data)
         except ValueError as error:
-            page = render_designer(DESIGNS.read(), data.get("floor", ""), data.get("rack", ""), str(error), target=self.design_target())
+            state = DESIGNS.read()
+            page = render_designer(state, data.get("floor", ""), data.get("rack", ""), str(error), target=self.design_target(state))
             self.reply(page.encode(), "text/html; charset=utf-8", 400)
             return
         self.send_response(303)
@@ -295,6 +314,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        if content_type == "application/pdf":
+            self.send_header("Content-Disposition", 'attachment; filename="InfraQ-assessment.pdf"')
+            self.send_header("Cache-Control", "no-store")
         if cookie:
             self.send_header("Set-Cookie", cookie)
         if profile:

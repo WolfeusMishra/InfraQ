@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from math import isfinite
 from threading import RLock
 from uuid import uuid4
 from infraq.catalog import connection_issue
@@ -134,7 +135,22 @@ def apply(state, data):
         device = find(state["devices"], data.get("device"), "device") if action == "edit_device" else None
         check_units(state, rack, start, units, device["id"] if device else None)
         details = {"name": name(data), "type": kind, "rack": rack["id"], "u": start, "units": units}
+        if kind in ("Server", "Storage array"):
+            try:
+                capacity = float(data.get("capacity_tb", 0))
+            except ValueError:
+                raise ValueError("Enter usable storage in TB.") from None
+            if not isfinite(capacity) or not 0 <= capacity <= 10000000:
+                raise ValueError("Usable storage must be between 0 and 10 million TB.")
+            details["capacity_tb"] = capacity
         if device:
+            for link in state["links"]:
+                if device["id"] in (link["source"], link["target"]):
+                    peer_id = link["source"] if link["target"] == device["id"] else link["target"]
+                    issue = connection_issue(details, find(state["devices"], peer_id, "device"), link["interface"])
+                    if issue:
+                        raise ValueError(issue)
+            device.pop("capacity_tb", None)
             device.update(details)
         else:
             state["devices"].append({"id": new_id(), **details})

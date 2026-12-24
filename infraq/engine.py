@@ -194,8 +194,13 @@ def assess(r: Requirements) -> dict:
     scores["Recovery readiness"] = recovery["recovery_score"]
     scores["Security controls"] = recovery["security_score"]
     score = round(score * .8 + recovery["recovery_score"] * .1 + recovery["security_score"] * .1)
+    weighting = {key: value * (.72 if r.project == "new" else .8)
+                 for key, value in zip(scores, weights)}
+    if r.project == "new":
+        weighting["Budget fit"] = .08
+    weighting.update({"Recovery readiness": .1, "Security controls": .1})
     return {
-        "recovery": recovery, "storage_design": storage_design, "workload_storage": workload_storage, "configured_hosts": configured_hosts,
+        "weights": weighting, "recovery": recovery, "storage_design": storage_design, "workload_storage": workload_storage, "configured_hosts": configured_hosts,
         "configured_gpu": configured_gpu, "configured_backup": configured_backup,
         "uplink_name": uplink_name, "proposed_network": proposed_network, "link_count": link_count,
         "network_switches": network_switches, "vm_capacity": vm_capacity, "active_hosts": active_hosts,

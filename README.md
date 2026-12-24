@@ -2,7 +2,7 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.5 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.6 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Run locally
 
@@ -26,7 +26,7 @@ The current score covers compute, storage, network, host resilience and backup p
 - v0.3: workload-based intake and score weights, new-build-only designer, illustrative hardware and GPU profiles, generic connection compatibility, currency estimates
 - v0.4: proposed-design scoring, RAID-aware storage sizing, network sizing, VM placement and generic licensing units
 - v0.5: storage architecture and capacity input modes, drive-media catalog, backup repository sizing, recovery and security assessment
-- v0.6: PDF architecture reports and bill of materials
+- v0.6: saved-layout scoring, cost estimates, PDF reports and bill of materials
 
 ## Architecture
 
@@ -56,3 +56,9 @@ Open this private repository on GitHub, select **Code → Codespaces**, and crea
 
 The migrated-designs directory preserves the two prior locally saved layouts. Startup copies them into .infraq only if missing. Runtime edits are persisted on the codespace volume; commit or export them before deleting a codespace. Codespaces stop after inactivity and consume included compute/storage usage; restart the codespace to resume.
 
+
+## v0.6 layout assessment
+
+The assessor shows the workload plan. For a new build, open the designer to see the saved layout score and costs after each edit. Declare usable TB on storage arrays or on compute servers for internal storage. Older devices default to zero declared TB. Network coverage checks the two fastest links to distinct Ethernet switches per server. Backup requires an appliance connected to a network switch. GPU and server counts use the selected planning profiles. Security and recovery controls remain self-declared.
+
+The designer PDF includes the physical inventory, floor diagrams, rack elevations and connections. The assessment PDF covers the workload plan. Layout pricing uses planning allowances for the chosen hardware, storage per usable TB, racks and links. The PDF uses standard Western fonts with INR currency text. The design remains in the Codespace volume until exported or committed.

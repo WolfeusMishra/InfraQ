@@ -6,6 +6,7 @@ from infraq.catalog import PROFILES, CURRENCIES
 from infraq.storage import architecture_plan
 from infraq.recovery import protection
 from infraq.forecast import DEFAULT_GROWTH
+from infraq.workload import choose_server
 from infraq.benchmarks import INDUSTRIES, benchmark, normalized_weights, weighted_score
 
 
@@ -26,6 +27,7 @@ class Requirements:
     parameters_b: float = 0.0
     industry: str = "general"
     weight_overrides: tuple = ()
+    usage: tuple = ()
     budget: float = 75000.0
     project: str = "upgrade"
     workload: str = "virtualization"
@@ -74,6 +76,8 @@ def assess(r: Requirements) -> dict:
     cores, ram, host_cost, network, overcommit = PROFILES["ai" if ai else r.workload]
     vm_capacity = int(min(cores * overcommit * .75 / r.vcpu, ram * .75 / r.ram_gb))
     hosts = max(ceil(r.vms / max(vm_capacity, 1)), 1) + 1
+    if r.usage:
+        cores, ram, host_cost, vm_capacity, hosts = choose_server(r, overcommit)
     current_hosts = r.hosts if r.project == "upgrade" else 0
     current_storage = r.storage_tb if r.project == "upgrade" else 0
     current_network = r.network_gbps if r.project == "upgrade" else 0
@@ -82,6 +86,10 @@ def assess(r: Requirements) -> dict:
     gpu_required_gb = ceil(r.parameters_b * (16 if r.ai_task == "training" else 2.5)) if ai else 0
     gpus_per_node = r.gpus_per_node if r.cluster == "yes" else 1
     gpu_nodes = max(2 if r.cluster == "yes" else 1, ceil(gpu_required_gb / (gpu_memory * gpus_per_node * .8))) if ai else 0
+    if ai and r.usage:
+        gpu_required_gb = max(gpu_required_gb, ceil(r.usage[3][1]))
+        gpu_nodes = max(gpu_nodes, ceil(r.usage[2][1] / (.8 * gpus_per_node)),
+                        ceil(gpu_required_gb / (gpu_memory * gpus_per_node * .8)))
     existing_gpu_nodes = r.existing_gpu_nodes if r.project == "upgrade" else 0
     existing_gpu_capacity = existing_gpu_nodes * r.existing_gpus_per_node * r.existing_gpu_memory
     gpu_target_capacity = gpu_nodes * gpu_memory * gpus_per_node
@@ -214,7 +222,7 @@ def assess(r: Requirements) -> dict:
         "uplink_name": uplink_name, "proposed_network": proposed_network, "link_count": link_count,
         "network_switches": network_switches, "vm_capacity": vm_capacity, "active_hosts": active_hosts,
         "vm_base": vm_base, "vm_extra": vm_extra, "unplaced_vms": r.vms-distributed,
-        "license_count": license_count, "cores": cores, "ram": ram, "gpu_nodes": gpu_nodes, "gpu_add": gpu_add, "gpus_per_node": gpus_per_node, "gpu_required_gb": gpu_required_gb, "hosts": hosts, "forecast": forecast, "storage": storage,
+        "host_cost": host_cost, "license_count": license_count, "cores": cores, "ram": ram, "gpu_nodes": gpu_nodes, "gpu_add": gpu_add, "gpus_per_node": gpus_per_node, "gpu_required_gb": gpu_required_gb, "hosts": hosts, "forecast": forecast, "storage": storage,
         "network": network, "score": score, "scores": scores,
         "recommendations": required, "estimate": round(estimate),
         "backup_needed": backup_needed,

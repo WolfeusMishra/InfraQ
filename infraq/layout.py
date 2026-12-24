@@ -1,6 +1,6 @@
 """Evaluate the saved physical layout against one workload assessment."""
 from collections import Counter, defaultdict
-from infraq.catalog import PROFILES, CURRENCIES
+from infraq.catalog import CURRENCIES
 from infraq.engine import assess
 from infraq.recovery import protection
 from infraq.benchmarks import benchmark, weighted_score
@@ -46,7 +46,7 @@ def evaluate_layout(r, state):
     if "GPU capacity" in scores:
         scores["GPU capacity"] = min(100, round(100 * gpu / target["gpu_nodes"]))
     scores["Recovery readiness"] = protection(r, target["forecast"], backup)["recovery_score"]
-    prices = {"Server": PROFILES["ai" if r.ai == "yes" else r.workload][2],
+    prices = {"Server": target["host_cost"],
               "GPU server": 18000 + target["gpus_per_node"] * 25000,
               "Network switch": 6000, "SAN switch": 8000, "Firewall": 3500,
               "UPS": 2500, "Backup appliance": 4500 + target["recovery"]["repository"] * 90 * (2 if r.offsite == "yes" else 1)}

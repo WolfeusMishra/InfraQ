@@ -2,9 +2,11 @@
 
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
-InfraQ is a Python-first infrastructure planning platform. The v0.8 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
+InfraQ is a Python-first infrastructure planning platform. The v0.9 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
 ## Open InfraQ
+
+[User handbook](handbook.html) · [Read the handbook in InfraQ](https://effective-goggles-xq7pq5gxqx7fvwg-8080.app.github.dev/handbook)
 
 [Open the private InfraQ dashboard](https://effective-goggles-xq7pq5gxqx7fvwg-8080.app.github.dev/) while the Codespace is running. If it has paused, resume **effective goggles** from [GitHub Codespaces](https://github.com/codespaces) and open the private InfraQ port. If the service needs a manual start, run `bash .devcontainer/start.sh` in the Codespace terminal.
 
@@ -78,3 +80,9 @@ Paste 36–240 consecutive monthly snapshots of used storage as YYYY-MM,used_tb 
 The preferred dataset is the customer's own monthly used capacity for a consistent pool. The [WLCG storage accounting reports](https://wlcg.web.cern.ch/collaboration/reporting/accounting) are a potential second source for site-level disk and tape comparisons. The [MIT Supercloud dataset](https://github.com/MIT-AI-Accelerator/MIT-Supercloud-Dataset) provides CPU, GPU and I/O traces for later workload research. I/O activity alone cannot establish occupied storage.
 
 The repository includes annual retained file volumes from [Wikimedia Commons, CC0](https://commons.wikimedia.org/wiki/Data:Files_and_data_on_Wikimedia_Commons_per_year.tab), retrieved from the 5 December 2026 table. The incomplete 2026 row is excluded. Cumulative retained bytes are a logical archive proxy, reconstructed from a later snapshot, so deletion history and physical replication are absent. Run `python3 -m infraq.benchmark_forecast` to evaluate the same regression with five annual observations per fit and one-year holdouts. This benchmark does not supply customer model coefficients.
+
+## v0.9 measured workload sizing
+
+The optional hourly CSV accepts 72–336 UTC readings of aggregate peak CPU cores, RAM GB, GPU equivalents and VRAM GB. Each resource gets its own least-squares model with a 24-hour lag, compared with a previous-day baseline on the last 24 hours. The selected forecast cannot reduce the observed peak. Server recommendations minimize catalog fleet cost subject to VM placement, utilization and a spare host. GPU sizing uses aggregate demand, the chosen hardware and the model memory estimate. The same sizing feeds scoring, budget options, the designer and the redesigned PDF.
+
+[MIT Supercloud](https://github.com/MIT-AI-Accelerator/MIT-Supercloud-Dataset) and [Alibaba model serving](https://github.com/alibaba/clusterdata/blob/master/cluster-trace-v2026-maas/docs/schema.md) are research candidates. Models fit the user's history per assessment. The public datasets are not bundled or used as production coefficients.

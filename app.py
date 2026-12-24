@@ -17,6 +17,7 @@ from infraq.layout import evaluate_layout
 from infraq.benchmarks import INDUSTRIES, CATEGORIES
 from infraq.optimizer import budget_plan
 from infraq.forecast import monthly_history, train
+from infraq.workload import LABELS, HEADER, parse_usage, train_usage, encode_usage, decode_usage
 from infraq.report import report_pdf
 from infraq.designer import DesignStore
 from infraq.designer_view import CSRF, render_designer
@@ -76,6 +77,9 @@ def parse_requirements(query):
             if params[name][0] not in CHOICES[name]:
                 raise ValueError(f"Choose a valid {name}.")
             values[name] = params[name][0]
+        elif name == "usage":
+            if params.get("usage", [""])[0]:
+                values[name] = decode_usage(params["usage"][0])
         elif name == "weight_overrides":
             continue
         elif name in params:
@@ -105,6 +109,8 @@ def parse_requirements(query):
                 raise ValueError(f"{category} weight must be between 0 and 100.")
             overrides.append((category, weight))
     values["weight_overrides"] = tuple(overrides)
+    if values.get("usage") and any(row[1] for row in values["usage"][2:]):
+        values["ai"] = "yes"
     return Requirements(**values)
 
 
@@ -119,7 +125,7 @@ def dropdown(name, label, value):
     return f'<label>{label}<select name="{name}">{options}</select></label>'
 
 
-def intake(r, error="", history=""):
+def intake(r, error="", history="", telemetry=""):
     profile = "".join(dropdown(n, label, getattr(r, n)) for n, label in [
         ("project", "Project type"), ("industry", "Industry benchmark"), ("workload", "Primary workload"),
         ("ai", "Data centre type"), ("currency", "Cost currency")])
@@ -156,16 +162,22 @@ def intake(r, error="", history=""):
     network_fields = dropdown("uplink","Selected host uplink",r.uplink) + dropdown("redundant_network","Network redundancy",r.redundant_network) + dropdown("license_basis","License counting basis",r.license_basis)
     proposed_fields = input_field("planned_hosts","Proposed compute hosts",r.planned_hosts,"0 = automatic sizing") + input_field("planned_gpu_nodes","Proposed GPU nodes",r.planned_gpu_nodes,"0 = automatic sizing") + dropdown("planned_backup","Proposed backup",r.planned_backup)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Project intake</title><link rel="stylesheet" href="/style.css"><script src="/intake.js" defer></script></head><body>
-    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.8 · Planning workspace</small></div></aside>
+    <aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div><nav><a class="active" href="/"><i>◈</i> Project intake</a><a href="/handbook"><i>▤</i> Handbook</a><a href="/catalog"><i>▤</i> Hardware catalog</a></nav><div class="aside-footer">Wolfeus Lakehouse AI <small>v0.9 · Planning workspace</small></div></aside>
     <main><header><div><div class="crumb">Workspace / Project intake</div><h1>Plan your infrastructure</h1><p>Tell us about the project and workload to calculate an appropriate architecture.</p></div></header>
     <form method="post" action="/forecast"><section class="panel"><h2>Project profile</h2><div class="form-grid">{profile}</div></section>
     <section class="panel form-panel"><details><summary>Customize scoring weights</summary><p>Use 0–100 relative points. Blank fields use profile defaults. Active weights are normalized to 100%. GPU applies to AI, budget fit to new builds and industry fit to sector profiles.</p><div class="form-grid">{weight_fields}</div></details></section>
     <section id="ai-inputs" class="panel form-panel"><h2>AI &amp; GPU requirements</h2><p>Preliminary model sizing and GPU topology.</p><div class="form-grid">{ai_fields}</div></section>
     <section class="panel form-panel"><h2>Workload &amp; recovery targets</h2><div class="form-grid">{target}</div>
+    <details {"open" if telemetry or r.usage else ""}><summary>Wolfeus Lakehouse AI · Size servers from actual usage</summary>
+    <p>Paste 72–336 consecutive hourly peaks for the whole workload in UTC. Use physical CPU cores, RAM in GB, GPU equivalents and total GPU memory in GB. Use zero for both GPU fields on CPU-only systems.</p>
+    <label>Hourly usage CSV<textarea style="background:#101c28;color:inherit;padding:12px;border:1px solid #344859;border-radius:6px;font:inherit" name="telemetry" rows="6" maxlength="24000" placeholder="{HEADER}&#10;2026-01-01T00:00,16,120,1.5,48">{escape(telemetry)}</textarea></label>
+    <p class="note">Hourly history is processed in memory. Only peak and validation summaries follow the assessment. <a class="mint" href="/handbook">Read the handbook</a></p>
+    {f'<label><input type="checkbox" name="usage" value="{encode_usage(r.usage)}" checked>Keep the previous usage summary when editing</label>' if r.usage else ""}
+    </details>
     <details {"open" if history else ""}><summary>Wolfeus Lakehouse AI · Forecast from monthly usage</summary>
     <p>Optional. Paste 36–240 consecutive month-end readings, oldest first. The last reading becomes current usage. InfraQ fits a linear regression and compares its 12-month forecasts against 10% growth. The better result sets the growth rate.</p>
     <label>Monthly used storage in TB (YYYY-MM,used_tb)
-    <textarea name="history" rows="6" maxlength="12000" placeholder="2023-01,40&#10;2023-02,41.2&#10;2023-03,42">{escape(history)}</textarea></label>
+    <textarea style="background:#101c28;color:inherit;padding:12px;border:1px solid #344859;border-radius:6px;font:inherit" name="history" rows="6" maxlength="12000" placeholder="2023-01,40&#10;2023-02,41.2&#10;2023-03,42">{escape(history)}</textarea></label>
     <p class="note">Raw history stays in the request body and is discarded after calculation. The assessment URL contains only the resulting figures.</p></details></section>
     <section class="panel form-panel"><h2>Storage &amp; RAID sizing</h2><p>Choose sizing method, storage architecture, media and RAID. Hybrid tiers are sized independently.</p><div class="form-grid">{storage_fields}</div></section>
     <section class="panel form-panel"><h2>Backup &amp; disaster recovery</h2><p>Declare current or proposed recovery capability.</p><div class="form-grid">{recovery_fields}</div></section>
@@ -196,6 +208,9 @@ def forecast_summary(query):
 
 def assessment_query(data):
     values = dict(data)
+    telemetry = values.pop("telemetry", "").strip()
+    if telemetry:
+        values["usage"] = encode_usage(train_usage(parse_usage(telemetry)))
     history = values.pop("history", "").strip()
     values.pop("forecast_result", None)
     if history:
@@ -213,6 +228,14 @@ def render(r, error="", query=""):
     a = assess(r)
     score = a["score"]
     forecast_note = forecast_summary(query)
+    if r.usage:
+        rows = "".join(f'<tr><td>{name}</td><td>{peak:g}</td><td>{demand:g}</td><td>{error:.2f}</td><td>{baseline:.2f}</td><td>{"Regression" if used else "Previous day"}</td></tr>' for name,(peak,demand,error,baseline,used) in zip(LABELS,r.usage))
+        usage_panel = f"""<section class="panel form-panel"><h2>Server sizing from measured usage</h2>
+        <p>{a["hosts"]} hosts including one spare · {a["cores"]} cores and {a["ram"]} GB RAM each · {a["gpu_nodes"]} GPU nodes</p>
+        <div class="table-scroll"><table class="catalog"><tr><th>Resource</th><th>Observed peak</th><th>Sizing demand</th><th>Model MAE</th><th>Previous-day MAE</th><th>Selected</th></tr>{rows}</table></div>
+        <p class="note">Mean absolute error is measured on the last 24 hours. Sizing uses the greater of the observed peak and selected next-day forecast. VM placement and GPU memory constraints also apply.</p></section>"""
+    else:
+        usage_panel = ""
     prediction = f'<section class="panel"><h2>Storage forecast</h2><p>{escape(forecast_note)}</p></section>' if forecast_note else ""
     sector = a["benchmark"]
     checks = "".join(f'<li>{"✓" if passed else "Gap"} · {escape(label)}</li>' for label, passed in sector["checks"].items())
@@ -275,14 +298,14 @@ def render(r, error="", query=""):
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InfraQ | Infrastructure assessment</title><link rel="stylesheet" href="/style.css"></head>
 <body><aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>Infra<span class="mint">Q</span><small>WOLFEUS LAKEHOUSE</small></span></a><div class="nav-label">WORKSPACE</div>
-<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#benchmarks"><i>◈</i> Benchmarks &amp; budget</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.8 · Design workspace</small></div></aside>
+<nav><a href="/"><i>◈</i> Intake</a><a class="active" href="#overview"><i>◈</i> Assessment</a><a href="#requirements"><i>◫</i> Requirements</a><a href="#architecture"><i>⌘</i> Architecture</a><a href="#benchmarks"><i>◈</i> Benchmarks &amp; budget</a><a href="#storage"><i>▤</i> RAID sizing</a><a href="#recovery"><i>✓</i> Recovery &amp; security</a><a href="/handbook"><i>▤</i> Handbook</a><a href="/catalog"><i>▤</i> Hardware catalog</a><a href="#assessment"><i>▤</i> Assessment</a><a href="#recommendations"><i>✓</i> Recommendations</a></nav><div class="aside-footer"><span class="status-dot"></span> Wolfeus Lakehouse AI <small>v0.9 · Design workspace</small></div></aside>
 <main><header><div><div class="crumb">Workspace / Infrastructure assessment</div><h1>Infrastructure overview</h1><p>Plan, evaluate and improve your data centre.</p></div><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements ↗</a>{report_link}{designer_link}</header>
 <div class="project" id="overview"><div><small>ASSESSMENT WORKSPACE</small><h2>{escape(CHOICES["project"][r.project])}</h2><p>{escape(WORKLOADS[r.workload])} · {r.floors} floor(s) · {r.vms} virtual machines · {r.data_tb:g} TB current data</p></div><div class="pill"><span class="status-dot"></span> Preliminary assessment</div></div>
 <div class="metrics">{cards}</div>
 <div class="grid" id="assessment"><section class="panel scoring"><div class="sectionhead"><div><h2>InfraQ score</h2><p>Readiness against the planning target</p></div><span class="tag">{rating}</span></div><div class="scorebox"><div class="ring" style="--score:{score}%"><div><strong>{score_label}</strong><small>/ 100</small></div></div><div><h3>{rating}</h3><p>{"Proposed configuration scored against workload targets, RAID suitability, redundancy, budget, recovery and security. Physical validation remains pending." if is_new else "Workload-specific capacity, redundancy and protection criteria."}</p></div></div><div class="bars">{bars}</div></section>
 <section class="panel" id="architecture"><div class="sectionhead"><div><h2>Recommended architecture</h2><p>Logical connectivity · preliminary topology</p></div><span class="tag neutral">Target</span></div><div class="topology"><div class="node main-node"><b>Redundant core switches</b><small>Network fabric</small></div><div class="connector">{a["network"]} GbE</div><div class="node compute"><b>{a["configured_hosts"] if is_new else a["hosts"]} × compute hosts</b><small>{a["cores"]} cores · {a["ram"]} GB RAM each</small></div><div class="connector">Storage / backup network</div><div class="branches"><div class="node"><b>{selected["usable"]:g} TB usable</b><small>{a["storage_type"]}</small></div><div class="node"><b>{"Backup repository" if a["backup_needed"] else "No data declared"}</b><small>Isolated recovery tier</small></div></div></div><p class="note">GPU target: {a["gpu_nodes"]} node(s) · proposed {a["configured_gpu"]}, {a["gpus_per_node"]} GPU(s) per node · {a["gpu_required_gb"]} GB preliminary model memory. Validate interfaces and selected hardware.</p></section></div>
-{prediction}{insights}{storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>Upgrade checklist</h2><p>Actions to close the capacity and protection gaps</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
-<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.8</span></footer></main></body></html>"""
+{usage_panel}{prediction}{insights}{storage_section}{recovery_section}<div class="grid lower"><section class="panel" id="recommendations"><div class="sectionhead"><div><h2>Upgrade checklist</h2><p>Actions to close the capacity and protection gaps</p></div></div><ol class="tasks">{tasks}</ol></section><section class="panel"><h2>Budget &amp; recovery</h2><p>Planning estimates · ECB FX snapshot {FX_DATE}</p><p>{currency_summary}</p><div class="budget"><strong>{money(a["estimate"],r.currency)}</strong><span>/ {r.budget:,.0f} {r.currency}</span></div><div class="track"><div style="width:{budget_pct}%;background:#3ab895"></div></div><p class="mint">{budget_note}</p><div class="recovery"><div><small>Target RTO</small><b>{r.rto:g} h</b></div><div><small>Target RPO</small><b>{r.rpo:g} h</b></div><div><small>AI weights at FP16</small><b>{a["weight_memory_gb"]:g} GB</b></div></div><p class="note">Recovery objectives are inputs. Actual recovery, latency and GPU overhead require workload measurements.</p></section></div>
+<section class="panel" id="requirements"><h2>Project requirements</h2><p>Review or update your project profile and workload targets.</p><a class="button secondary" href="/?{escape(query, quote=True)}">Edit requirements</a> {designer_link}</section><footer>InfraQ · Developed by Wolfeus LakeHouse <span>Engineering rules prototype · v0.9</span></footer></main></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -323,6 +346,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(content.encode(), "text/html; charset=utf-8", cookie=f"infraq_mode={r.project}; Path=/; SameSite=Strict" if url.path == "/assessment" else None, profile=base64.urlsafe_b64encode(url.query.encode()).decode() if url.path == "/assessment" else None)
             except ValueError as error:
                 self.reply(intake(locals().get("r", Requirements()), str(error)).encode(), "text/html; charset=utf-8", 400)
+        elif url.path == "/handbook":
+            self.reply((ROOT / "handbook.html").read_bytes(), "text/html; charset=utf-8")
         elif url.path == "/catalog":
             from infraq.catalog import PROFILES
             items = "".join(f"<tr><td>{WORKLOADS[k]}</td><td>{v[0]}</td><td>{v[1]} GB</td><td>{v[3]} GbE</td><td>{money(v[2],'USD')}</td></tr>" for k,v in PROFILES.items())
@@ -367,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400)
             return
-        if not 0 < length <= 32768:
+        if not 0 < length <= 65536:
             self.send_error(400)
             return
         try:
@@ -384,10 +409,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.redirect("/assessment?" + query)
             except ValueError as error:
                 try:
-                    r = parse_requirements(urlencode({k: v for k, v in data.items() if k != "history"}))
+                    r = parse_requirements(urlencode({k: v for k, v in data.items() if k not in ("history", "telemetry")}))
                 except ValueError:
                     r = Requirements()
-                self.reply(intake(r, str(error), data.get("history", "")).encode(), "text/html; charset=utf-8", 400)
+                self.reply(intake(r, str(error), data.get("history", ""), data.get("telemetry", "")).encode(), "text/html; charset=utf-8", 400)
             return
         if data.get("csrf") != CSRF:
             self.send_error(403)

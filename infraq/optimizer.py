@@ -2,7 +2,7 @@
 from dataclasses import replace
 from itertools import product
 
-from infraq.catalog import CURRENCIES, PROFILES
+from infraq.catalog import CURRENCIES
 from infraq.engine import assess
 
 
@@ -38,7 +38,7 @@ def budget_plan(r, baseline):
     # Each package is a complete gap closure. Evaluate all combinations, including
     # the option to spend nothing. Re-score each combination with the same weights.
     parts = []
-    host_price = PROFILES["ai" if r.ai == "yes" else r.workload][2]
+    host_price = baseline["host_cost"]
     missing = baseline["hosts"] - r.hosts
 
     gap = baseline["storage"] - r.storage_tb

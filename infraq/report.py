@@ -2,6 +2,7 @@
 from textwrap import wrap
 
 from infraq.optimizer import budget_plan
+from infraq.workload import LABELS
 from infraq.catalog import WORKLOADS, DRIVE_CATALOG, money, FX_DATE
 
 
@@ -19,10 +20,12 @@ class Report:
     def new_page(self):
         self.pages.append(["0.07 0.15 0.23 rg 0 784 595 58 re f"])
         self.text(34, 807, "InfraQ    /    Infrastructure assessment", 17, True, "1 1 1")
-        self.text(400, 810, "Wolfeus LakeHouse     v0.8", 10, True, "1 1 1")
+        self.text(400, 810, "Wolfeus LakeHouse     v0.9", 10, True, "1 1 1")
         self.text(34, 25, "Planning estimates    /    Hardware and recovery require validation", 9)
         self.text(505, 25, f"Page {len(self.pages)}", 9)
-        self.y = 758
+        self.pages[-1].append("0.10 0.71 0.62 rg 0 780 595 4 re f")
+        self.pages[-1].append("0.80 0.86 0.89 rg 34 42 527 0.6 re f")
+        self.y = 755
 
     def text(self, x, y, value, size=10, bold=False, color="0.12 0.20 0.28"):
         font = "F2" if bold else "F1"
@@ -34,15 +37,52 @@ class Report:
 
     def heading(self, label):
         self.space(57)
-        self.y -= 10
-        self.text(34, self.y, label, 14, True, "0.02 0.38 0.33")
-        self.y -= 22
+        self.y -= 12
+        self.pages[-1].append(f"0.04 0.59 0.51 rg 34 {self.y-3} 4 17 re f")
+        self.text(45, self.y, label, 13, True, "0.06 0.23 0.31")
+        self.y -= 23
 
     def line(self, value):
         for part in wrap(str(value), 89):
             self.space(16)
             self.text(34, self.y, part)
             self.y -= 15
+
+    def summary(self, result, r, plan):
+        values = [
+            ("INFRAQ SCORE", f"{result['score']}/100"),
+            ("ESTIMATED COST", money(result["estimate"], r.currency)),
+            ("USABLE TARGET", f"{plan['storage']:g} TB"),
+        ]
+        for index, (label, value) in enumerate(values):
+            x = 34 + index * 177
+            color = "0.07 0.29 0.36" if index == 0 else "0.91 0.95 0.96"
+            ink = "1 1 1" if index == 0 else "0.06 0.23 0.31"
+            self.pages[-1].append(f"{color} rg {x} {self.y-58} 172 60 re f")
+            self.text(x+10, self.y-15, label, 8, True, ink)
+            self.text(x+10, self.y-40, value, 15 if len(value) < 17 else 10, True, ink)
+        self.y -= 79
+
+    def score_row(self, name, value, weight):
+        self.space(23)
+        self.text(34, self.y, name, 10, True)
+        self.pages[-1].append(f"0.89 0.93 0.95 rg 183 {self.y-1} 237 8 re f")
+        color = "0.04 0.59 0.51" if value >= 80 else "0.88 0.54 0.15"
+        self.pages[-1].append(f"{color} rg 183 {self.y-1} {value*2.37:.2f} 8 re f")
+        self.text(432, self.y, f"{value}/100", 10, True)
+        self.text(505, self.y, f"{weight*100:.1f}%", 9)
+        self.y -= 20
+
+    def table(self, columns, rows, positions):
+        self.space(45)
+        for index, row in enumerate([columns, *rows]):
+            self.space(22)
+            color = "0.09 0.23 0.32" if index == 0 else "0.91 0.95 0.96" if index % 2 else "0.97 0.98 0.99"
+            ink = "1 1 1" if index == 0 else "0.12 0.20 0.28"
+            self.pages[-1].append(f"{color} rg 34 {self.y-5} 527 19 re f")
+            for x, value in zip(positions, row):
+                self.text(x, self.y, value, 9, index == 0, ink)
+            self.y -= 20
 
     def floor(self, floor, racks):
         self.space(170)
@@ -102,6 +142,7 @@ def report_pdf(r, plan, layout=None):
     doc = Report()
     result = layout or plan
     doc.heading("Saved layout" if layout else "Workload plan")
+    doc.summary(result, r, plan)
     doc.line(f"{WORKLOADS[r.workload]}   /   {r.project.upper()}   /   InfraQ {result['score']}/100   /   Plan {plan['score']}/100")
     doc.line(f"Estimated cost {money(result['estimate'], r.currency)}   /   Budget {r.currency} {r.budget:,.0f}   /   ECB reference {FX_DATE}")
     doc.line(f"{r.vms} VMs, {r.vcpu} vCPU and {r.ram_gb} GB per VM. Data {r.data_tb:g} TB, growth {r.growth:g}%, forecast {plan['forecast']:g} TB.")
@@ -124,12 +165,24 @@ def report_pdf(r, plan, layout=None):
     else:
         doc.line("No score-improving package fits the budget.")
     doc.heading("Score breakdown")
+    doc.line("Category                                        Readiness score                                        Weight")
     for name, score in result["scores"].items():
-        doc.line(f"{name}    /    {score}/100    /    Weight {plan['weights'][name]*100:g}%")
+        doc.score_row(name, score, plan["weights"][name])
+    if r.usage:
+        doc.heading("Measured resource demand")
+        rows = [(name, f"{peak:.3g}", f"{demand:.3g}", f"{error:.3g}", f"{base:.3g}", "Regression" if used else "Prior day")
+                for name, (peak, demand, error, base, used) in zip(LABELS, r.usage)]
+        doc.table(("Resource", "Peak", "Sizing", "Model MAE", "Prior MAE", "Selected"), rows, (40, 165, 235, 305, 390, 476))
+        doc.line("Last 24 hours held out. Sizing retains the observed peak as a minimum.")
     doc.heading("Planned equipment and drive quantities")
     doc.line(f"{plan['configured_hosts']} servers, {plan['cores']} cores and {plan['ram']} GB each. {plan['network_switches']} switches, {plan['link_count']} host links, {plan['uplink_name']}.")
     if plan["gpu_nodes"]:
         doc.line(f"{plan['configured_gpu']} GPU nodes, {plan['gpus_per_node']} GPUs per node, {r.gpu_memory} GB each. {r.ai_task}, {r.parameters_b:g}B parameters.")
+    doc.table(("Equipment", "Quantity", "Specification"), [
+        ("Compute hosts", plan["configured_hosts"], f"{plan['cores']} cores / {plan['ram']} GB RAM"),
+        ("GPU nodes", plan["configured_gpu"], f"{plan['gpus_per_node']} GPUs / {r.gpu_memory} GB each" if plan["gpu_nodes"] else "None required"),
+        ("Network switches", plan["network_switches"], plan["uplink_name"])
+    ], (42, 215, 320))
     for pool in plan["storage_design"]["pools"]:
         doc.line(f"{pool['tier']} / {DRIVE_CATALOG[pool['media']][0]} / {pool['raid']} / {pool['total']} x {pool['drive_tb']:g} TB, including {pool['spares']} spares. {pool['usable']:g} TB usable.")
     doc.line(f"Planned license units {plan['license_count']} per {r.license_basis}. Generic counting basis.")

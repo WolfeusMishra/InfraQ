@@ -44,10 +44,10 @@ The [audited revision](https://github.com/WolfeusMishra/InfraQ/commit/d02f761694
 ## 5. Prepare and publish the GitHub release
 
 - [ ] **Recheck the original workflows.** From a fresh GitHub Codespace, test new and existing projects, conventional and AI workloads, standalone and clustered GPUs, all four currencies, editable weights and multi-floor layouts. Save, reopen and export a design. Confirm the handbook matches the screens.
-- [ ] **Review release contents.** Inspect tracked layouts, datasets and examples for customer information and credentials. Confirm the intended repository visibility and distribution terms. Keep release examples synthetic or approved for distribution.
+- [ ] **Review release contents.** Inspect tracked layouts, datasets and examples for customer information and credentials. Confirm the repository, Codespace ports, build artifacts and GitHub release are private and limited to authorized maintainers. Verify customer-facing assets contain no application source, source maps or development files. Check the proprietary notice and third-party terms. Keep release examples synthetic or approved for distribution.
 - [ ] **Make regression tests repeatable.** Add automated coverage for the failures above and the assessment and storage matrices. Run the complete suite and forecast benchmark on the candidate commit. Link the passing GitHub Actions run and record the tested revision.
 - [ ] **Prepare release notes.** Document supported workflows, setup, pricing and currency assumptions, model validation results, known limits and upgrade instructions. Verify the PDF layout, page breaks, currency labels and connection diagrams with representative reports.
-- [ ] **Publish after sign-off.** Review all open items and document any agreed scope changes. Tag the approved commit as `v1.0.0`, publish the GitHub release and verify the tag, release notes and source archive against that commit.
+- [ ] **Publish after sign-off.** Review all open items and document any agreed scope changes. Tag the approved commit as `v1.0.0`, publish the internal release in the private repository and verify the tag and release notes against that commit. Keep GitHub-generated source archives private. Distribute only approved proprietary deliverables to customers.
 
 ## Separate milestone
 

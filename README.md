@@ -4,6 +4,8 @@
 
 InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
 
+[Track the v1.0 release checklist](RELEASE_CHECKLIST.md)
+
 ## Open InfraQ
 
 [User handbook](handbook.html) · [Read the handbook in InfraQ](https://effective-goggles-xq7pq5gxqx7fvwg-8080.app.github.dev/handbook)

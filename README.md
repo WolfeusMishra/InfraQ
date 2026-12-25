@@ -6,7 +6,7 @@ InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype pr
 
 [Track the v1.0 release checklist](RELEASE_CHECKLIST.md)
 
-**Proprietary software · All rights reserved.** InfraQ source code and internal releases are private. Access is limited to authorized maintainers. See the [project instructions](AGENTS.md) for distribution rules.
+**Proprietary software · All rights reserved.** Authorized users may use InfraQ free of charge under the [proprietary license](LICENSE). InfraQ source code and internal releases are private. Access is limited to authorized maintainers. See the [project instructions](AGENTS.md) for distribution rules.
 
 ## Open InfraQ
 

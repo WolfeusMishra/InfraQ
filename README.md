@@ -6,15 +6,15 @@ InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype pr
 
 [Track the v1.0 release checklist](RELEASE_CHECKLIST.md)
 
-**Proprietary software · All rights reserved.** Authorized users may use InfraQ free of charge under the [proprietary license](LICENSE). InfraQ source code and internal releases are private. Access is limited to authorized maintainers. See the [project instructions](AGENTS.md) for distribution rules.
+**Proprietary software · All rights reserved.** Authorized users may use InfraQ free of charge under the [proprietary license](LICENSE). The source is public under the proprietary license. Keep private designs and internal builds in restricted storage. See the [project instructions](AGENTS.md) for distribution rules.
 
 ## Open InfraQ
 
-[User handbook](handbook.html) · [Read the handbook in InfraQ](https://effective-goggles-xq7pq5gxqx7fvwg-8080.app.github.dev/handbook)
+[User handbook](handbook.html) · [Create an InfraQ Codespace](https://github.com/codespaces/new?repo=1509253043)
 
-[Open the private InfraQ dashboard](https://effective-goggles-xq7pq5gxqx7fvwg-8080.app.github.dev/) while the Codespace is running. If it has paused, resume **effective goggles** from [GitHub Codespaces](https://github.com/codespaces) and open the private InfraQ port. If the service needs a manual start, run `bash .devcontainer/start.sh` in the Codespace terminal.
+Sign in to GitHub and create a Codespace on the main branch. The dev container starts the Python server and forwards port 8080 privately. Open **InfraQ** in the Ports panel. If the server needs a manual start, run `bash .devcontainer/start.sh` in the Codespace terminal.
 
-Select a project type and workload to start an assessment. Brand-new projects can open the designer. Designs are stored in the Codespace workspace.
+Select a project type and workload to start an assessment. Brand-new projects can open the designer. Designs are stored in your Codespace workspace.
 
 ## Engineering assumptions
 
@@ -61,7 +61,7 @@ Raw target is treated as a minimum before overhead; workload capacity shortfalls
 
 ## Run in GitHub Codespaces
 
-Open this private repository on GitHub, select **Code → Codespaces**, and create a codespace on the main branch. The dev container starts the Python server and forwards port 8080 privately. Open the forwarded InfraQ port from the browser. Computation and project files are hosted in the codespace.
+Open this repository on GitHub, select **Code → Codespaces**, and create a codespace on the main branch. The dev container starts the Python server and forwards port 8080 privately. Open the forwarded InfraQ port from the browser. Computation and project files are hosted in the codespace.
 
 The migrated-designs directory preserves the two prior locally saved layouts. Startup copies them into .infraq only if missing. Runtime edits are persisted on the codespace volume; commit or export them before deleting a codespace. Codespaces stop after inactivity and consume included compute/storage usage; restart the codespace to resume.
 

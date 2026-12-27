@@ -1,5 +1,7 @@
 # InfraQ
 
+[Open InfraQ](https://wolfeusmishra.github.io/InfraQ/) in a browser. Use Save XML to keep a project and Open XML to resume editing. Download PDF from the assessment or designer for sharing. The public workspace runs in memory and closes with the tab. Raw usage history is reduced to summary figures during assessment. The browser loads Pyodide from jsDelivr.
+
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
 InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.

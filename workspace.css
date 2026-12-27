@@ -1,0 +1,74 @@
+:root {
+  --bg: #050b13;
+  --panel: #0e1c2aec;
+  --border: #263d51;
+  --muted: #a6bacb;
+  --mint: #68e5df;
+}
+body {
+  background: linear-gradient(105deg, #040b14 12%, #06111bf2 43%, #06111b77),
+              url("./datacentre.png") center / cover fixed;
+  min-height: 100vh;
+}
+.sidebar {
+  background: #071321f5;
+  overflow-y: auto;
+}
+.brand { margin-bottom: 32px; }
+.logo { background: #103b47; border-color: #418590; }
+nav a.active, nav a:hover { color: var(--mint); background: #173244; }
+main { padding-top: 20px; }
+main > header {
+  background: linear-gradient(100deg, #081722 0%, #0b22378c 48%, #04101b33),
+              url("./datacentre.png") center 48% / cover;
+  border: 1px solid #38566a;
+  padding: clamp(18px, 3vw, 38px);
+  border-radius: 16px;
+  flex-wrap: wrap;
+  gap: 14px;
+  box-shadow: 0 14px 36px #0003;
+}
+header p { margin-bottom: 0; color: #e0ebf3; text-shadow: 0 1px 4px #000; }
+header .crumb { color: #89e5f3; }
+h1 { font-size: clamp(26px, 3.5vw, 40px); line-height: 1.18; }
+h2 { letter-spacing: -.5px; }
+.panel, .metric, .design-summary > div { box-shadow: 0 8px 30px #0002; }
+.button, .file-bar button { font-weight: 600; border-radius: 8px; cursor: pointer; }
+.file-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 18px;
+}
+.file-bar button {
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 16px;
+  border: 1px solid #36576c;
+  background: #112638;
+  color: #e4f4ff;
+}
+.file-bar #save-xml { color: #062329; background: var(--mint); border-color: transparent; }
+.file-bar button:disabled { opacity: .5; cursor: default; }
+.file-bar button:not(:disabled):hover, .button:hover { filter: brightness(1.15); }
+.file-bar span { color: #c5d6e3; font-size: 13px; }
+:focus-visible { outline: 2px solid #87eaff; outline-offset: 3px; }
+.loading { display: grid; place-content: center; min-height: 90vh; text-align: center; }
+.loading strong { color: var(--mint); font-size: 36px; }
+#status:not(:empty) {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #381c24;
+  border: 1px solid #ba6d79;
+  padding: 12px 20px;
+  border-radius: 10px;
+  z-index: 10;
+}
+@media (max-width: 650px) {
+  .file-bar span { width: 100%; }
+  main > header { padding: 20px; }
+  .sidebar { padding-bottom: 8px; }
+}

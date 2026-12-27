@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>InfraQ user handbook</title><link rel="stylesheet" href="/style.css">
+<title>InfraQ user handbook</title><link rel="stylesheet" href="./style.css">
 <style>
 .guide{max-width:930px;line-height:1.7}.guide section{margin-bottom:18px}
 .guide h2{margin-bottom:10px}.guide p,.guide li{font-size:15px;color:#c6d5e2}
@@ -8,9 +8,9 @@
 .guide a{color:var(--mint)}.guide li{margin:8px 0}
 @media print{.sidebar,.button{display:none}main{margin:0}.guide p,.guide li,.guide pre,body{color:black;background:white}.panel{background:white;break-inside:avoid}}
 </style></head><body>
-<aside class="sidebar"><a class="brand" href="/"><span class="logo">IQ</span><span>InfraQ<small>WOLFEUS LAKEHOUSE</small></span></a>
-<nav><a href="/">Project intake</a><a href="#start">Getting started</a><a href="#usage">Usage data</a><a href="#storage">Storage and RAID</a><a href="#score">Score and budget</a><a href="#designer">Designer and PDF</a></nav></aside>
-<main class="guide"><header><div><h1>InfraQ user handbook</h1><p>Version 1.0 · Wolfeus LakeHouse</p></div><a class="button secondary" href="/">Open intake</a></header>
+<aside class="sidebar"><a class="brand" href="./"><span class="logo">IQ</span><span>InfraQ<small>WOLFEUS LAKEHOUSE</small></span></a>
+<nav><a href="./">Project intake</a><a href="#start">Getting started</a><a href="#usage">Usage data</a><a href="#storage">Storage and RAID</a><a href="#score">Score and budget</a><a href="#designer">Designer and PDF</a></nav></aside>
+<main class="guide"><header><div><h1>InfraQ user handbook</h1><p>Version 1.0 · Wolfeus LakeHouse</p></div><a class="button secondary" href="./">Open intake</a></header>
 <section class="panel" id="start"><h2>Start an assessment</h2>
 <ol><li>Choose an upgrade or a new build. Select the industry, workload, currency and budget. Enter the budget in that currency.</li>
 <li>For AI, select inference or training, model size in billions of parameters, GPU memory and deployment type. For a cluster, enter GPUs per node.</li>
@@ -30,12 +30,12 @@
 <p>For a learned trend, paste 36–240 consecutive monthly readings in the storage forecast section. The latest reading becomes current usage. The model must beat 10% growth on historical forecasts.</p>
 <pre>2023-01,40
 2023-02,41.2</pre>
-<p>Choose dedicated, all-NVMe, hybrid or internal storage. Hybrid uses independent matching SSD and HDD tiers. Internal storage uses the declared bays per host. Auto RAID chooses a workload profile. See the <a href="/catalog">hardware catalog</a> for capacities.</p></section>
+<p>Choose dedicated, all-NVMe, hybrid or internal storage. Hybrid uses independent matching SSD and HDD tiers. Internal storage uses the declared bays per host. Auto RAID chooses a workload profile. See the <a href="./#catalog">hardware catalog</a> for capacities.</p></section>
 <section class="panel" id="score"><h2>Read the score and budget</h2>
 <p>Industry targets are planning assumptions. Customize scoring with relative points. Blank uses the profile default and zero excludes that category. InfraQ normalizes active weights. Compare projected score, spend and remaining budget for the recommended package. Each checklist row compares a current value with its target. Costs and score changes apply to one action at a time. A quote or verification is required where the inputs cannot support an estimate.</p>
 <p>RPO is the maximum acceptable data loss in time. RTO is the target time to restore service. Compare backup frequency with RPO and estimated transfer time with RTO. Run a restore exercise to measure actual recovery.</p></section>
 <section class="panel" id="designer"><h2>Build and export a design</h2>
-<p>For a new build, open the designer after assessment. Add floors and racks, install equipment in free rack units and connect each server to independent switches. Enter each server’s cores and RAM. Declare usable TB on arrays or servers for internal storage. The score updates after each saved edit.</p>
-<p>Download PDF from the assessment for the workload plan. Download from the designer for saved inventory, floor diagrams, rack elevations and connections. Export or commit work before deleting the Codespace.</p>
+<p>For a new build, open the designer after assessment. Add floors and racks, install equipment in free rack units and connect each server to independent switches. Enter each server’s cores and RAM. Declare usable TB on arrays or servers for internal storage. The score updates after each edit.</p>
+<p>Download PDF from the assessment for the workload plan. Download from the designer for current inventory, floor diagrams, rack elevations and connections. Export or commit work before deleting the Codespace.</p>
 <p>Before purchasing, validate workload peaks, GPU partitioning, storage throughput, licensing and vendor quotations. Costs are illustrative.</p></section>
 </main></body></html>

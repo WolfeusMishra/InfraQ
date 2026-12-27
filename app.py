@@ -181,7 +181,7 @@ def intake(r, error="", history="", telemetry=""):
     <p>Optional. Paste 36–240 consecutive month-end readings, oldest first. The last reading becomes current usage. InfraQ fits a linear regression and compares its 12-month forecasts against 10% growth. The better result sets the growth rate.</p>
     <label>Monthly used storage in TB (YYYY-MM,used_tb)
     <textarea style="background:#101c28;color:inherit;padding:12px;border:1px solid #344859;border-radius:6px;font:inherit" name="history" rows="6" maxlength="12000" placeholder="2023-01,40&#10;2023-02,41.2&#10;2023-03,42">{escape(history)}</textarea></label>
-    <p class="note">Raw history stays in the request body and is discarded after calculation. The assessment URL contains only the resulting figures.</p></details></section>
+    <p class="note">Raw history stays in the request body and is discarded after calculation. Only the resulting figures are included in your assessment.</p></details></section>
     <section class="panel form-panel"><h2>Storage &amp; RAID sizing</h2><p>Choose sizing method, storage architecture, media and RAID. Hybrid tiers are sized independently.</p><div class="form-grid">{storage_fields}</div></section>
     <section class="panel form-panel"><h2>Backup &amp; disaster recovery</h2><p>Declare current or proposed recovery capability.</p><div class="form-grid">{recovery_fields}</div></section>
     <section class="panel form-panel"><h2>Security controls</h2><p>Declare implemented or planned controls. Unverified controls should be marked unknown.</p><div class="form-grid">{security_fields}</div></section>
@@ -316,6 +316,8 @@ def render(r, error="", query=""):
 
 
 class Handler(BaseHTTPRequestHandler):
+    designs = DESIGNS
+
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path in ("/style.css", "/designer.css", "/designer.js", "/intake.js"):
@@ -330,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
                 floors = max(1, min(100, int(params.get("floors", ["1"])[0])))
             except ValueError:
                 floors = 1
-            state = DESIGNS.read(floors)
+            state = self.designs.read(floors)
             page = render_designer(state, params.get("floor", [""])[0], params.get("rack", [""])[0], target=self.design_target(state))
             self.reply(page.encode(), "text/html; charset=utf-8")
         elif url.path == "/report.pdf":
@@ -341,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
                     if r.project != "new" or not self.new_project():
                         self.send_error(403)
                         return
-                    layout = evaluate_layout(r, DESIGNS.read(r.floors))
+                    layout = evaluate_layout(r, self.designs.read(r.floors))
                 plan = layout["target"] if layout else assess(r)
                 self.reply(report_pdf(r, plan, layout), "application/pdf")
             except ValueError as error:
@@ -425,15 +427,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         try:
-            _, floor, rack = DESIGNS.change(data)
+            _, floor, rack = self.designs.change(data)
         except ValueError as error:
-            state = DESIGNS.read()
+            state = self.designs.read()
             page = render_designer(state, data.get("floor", ""), data.get("rack", ""), str(error), target=self.design_target(state))
             self.reply(page.encode(), "text/html; charset=utf-8", 400)
             return
-        self.send_response(303)
-        self.send_header("Location", "/designer?" + urlencode({"floor": floor or "", "rack": rack or ""}))
-        self.end_headers()
+        self.redirect("/designer?" + urlencode({"floor": floor or "", "rack": rack or ""}))
 
     def reply(self, body, content_type, status=200, cookie=None, profile=None):
         self.send_response(status)

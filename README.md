@@ -1,7 +1,5 @@
 # InfraQ
 
-[Open InfraQ](https://wolfeusmishra.github.io/InfraQ/) in a browser. Use Save XML to keep a project and Open XML to resume editing. Download PDF from the assessment or designer for sharing. The public workspace runs in memory and closes with the tab. Raw usage history is reduced to summary figures during assessment. The browser loads Pyodide from jsDelivr.
-
 **Data centre design and infrastructure assessment by Wolfeus LakeHouse.**
 
 InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype provides a responsive web dashboard, editable requirements, transparent sizing calculations, a preliminary architecture, an infrastructure readiness score, a budget estimate, and an upgrade checklist.
@@ -12,11 +10,11 @@ InfraQ is a Python-first infrastructure planning platform. The v1.0 prototype pr
 
 ## Open InfraQ
 
-[User handbook](handbook.html) · [Create an InfraQ Codespace](https://github.com/codespaces/new?repo=1509253043)
+[Open InfraQ](https://wolfeusmishra.github.io/InfraQ/) · [User handbook](https://wolfeusmishra.github.io/InfraQ/handbook.html)
 
-Sign in to GitHub and create a Codespace on the main branch. The dev container starts the Python server and forwards port 8080 privately. Open **InfraQ** in the Ports panel. If the server needs a manual start, run `bash .devcontainer/start.sh` in the Codespace terminal.
+Choose your project type and workload, then calculate an assessment. For a new build, open the designer to arrange racks, equipment and connections.
 
-Select a project type and workload to start an assessment. Brand-new projects can open the designer. Designs are stored in your Codespace workspace.
+The public workspace runs entirely in your browser tab. Use **Save XML** to keep an editable project and **Open XML** to restore it. XML includes requirements, calculated usage summaries and any layout. It excludes raw usage history. **Download PDF** produces a report for sharing. Closing the tab discards unsaved work. The browser loads Pyodide from jsDelivr to run the Python calculations.
 
 ## Engineering assumptions
 
@@ -61,7 +59,7 @@ Currency reference snapshot: [ECB, 23 December 2026](https://www.ecb.europa.eu/s
 Choose workload sizing, available drive capacities, minimum total raw capacity (including hot spares), or minimum usable capacity. Media options include enterprise NVMe, SAS/SATA SSDs, NL-SAS/SATA 7.2K HDDs and legacy 10K/15K SAS HDDs, with manufacturer sources in the hardware catalog. Dedicated array, all-NVMe, hybrid (separate matching SAS or SATA flash/HDD pools), and internal server-local layouts are supported. Individual groups use equal-size, matching-media drives. NVMe cannot be paired with NL-SAS in the hybrid layout; platform-specific separate controllers and form factors require validation. Internal sizing uses equal per-host layouts and enforces available bays; aggregate local usable capacity does not imply shared storage or replicated data.
 Raw target is treated as a minimum before overhead; workload capacity shortfalls affect the score. Hybrid sizing uses the selected flash percentage with separate RAID groups and hot spares. Backup capacity assumes a full copy plus daily increments over the retention window, 20% free capacity and an optional second offsite copy. Restore throughput is an estimated transfer lower bound; application restart and recovery orchestration require testing. Recovery and declared security controls contribute 10% each to the overall score. Unverified controls default to no/unknown. See [CISA StopRansomware guide](https://www.cisa.gov/sites/default/files/2025-03/StopRansomware-Guide%20508.pdf).
 
-## Run in GitHub Codespaces
+## Private development in GitHub Codespaces
 
 Open this repository on GitHub, select **Code → Codespaces**, and create a codespace on the main branch. The dev container starts the Python server and forwards port 8080 privately. Open the forwarded InfraQ port from the browser. Computation and project files are hosted in the codespace.
 

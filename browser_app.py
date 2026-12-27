@@ -144,6 +144,8 @@ def dispatch(path, body=None):
         try:
             path = project.restore(body)
             app.render(app.parse_requirements(project.query), query=project.query)
+            if project.state:
+                app.evaluate_layout(app.parse_requirements(project.query), project.state)
         except (ValueError, KeyError, TypeError, ET.ParseError, OverflowError):
             raise ValueError("Invalid InfraQ XML. Your current work is intact.") from None
         body = None

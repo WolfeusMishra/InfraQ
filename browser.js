@@ -86,8 +86,7 @@ workspace.addEventListener('click', event => {
     window.open('./handbook.html', '_blank', 'noopener');
     return;
   }
-  if (href === '/#assessment') request('/assessment');
-  else request(href);
+  request(href);
 });
 input.onchange = async () => {
   const file = input.files[0];

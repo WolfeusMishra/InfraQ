@@ -11,6 +11,9 @@ with sync_playwright() as runtime:
     try:
         page.locator('select[name="project"]').select_option("new", timeout=60000)
         page.locator('input[name="vms"]').fill("77")
+        with page.expect_download() as event:
+            page.locator("#save-xml").click()
+        assert b"vms=77" in event.value.path().read_bytes()
         page.get_by_text("Calculate assessment", exact=False).first.click()
         page.get_by_text("Open new-build designer", exact=False).first.click()
         rack = page.locator('form:has(input[value="add_rack"])').first
@@ -36,6 +39,7 @@ with sync_playwright() as runtime:
         page.get_by_text("View workload plan", exact=False).first.click()
         page.get_by_text("Edit requirements", exact=False).first.click()
         assert page.locator('input[name="vms"]').input_value() == "77"
+        assert not page.evaluate("localStorage.length || sessionStorage.length || document.cookie")
     except Exception:
         print(page.locator("body").inner_text()[:850])
         raise
